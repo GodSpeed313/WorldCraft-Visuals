@@ -8,6 +8,12 @@ with the failed checks listed.
 
 It makes no judgment about whether a fusion is DEFENSIBLE or CREATIVE. Those verdicts belong
 to the operator and are recorded separately by the harness.
+
+Output contracts (AUTH-020). `validate_output` takes a keyword-only `contract`. The default,
+"imp-001-m2", is the historical contract and is unchanged. "imp-001-text-v2" is a successor TEXT
+contract that reads no-fusion candidate fields when their labels start lines, and that widens only
+the separator syntax of DECLARED LEVELS. A VALID result under either contract is mechanical validity
+and says nothing about defensibility, creativity or correctness.
 """
 
 from __future__ import annotations
@@ -20,6 +26,9 @@ from fusion_synthesis.schema import SchemaError, parse_pair, validate_pair
 
 VALID = "VALID"
 INVALID = "INVALID"
+CONTRACT_LEGACY = "imp-001-m2"
+CONTRACT_V2 = "imp-001-text-v2"
+CONTRACTS = (CONTRACT_LEGACY, CONTRACT_V2)
 PROVENANCES = ("defensibly derived", "invented bridge")
 
 PROPOSAL_MARKERS = ("PAIR FILE", "CAUSAL EXPLANATION", "DECLARED LEVELS", "DECLARED PROVENANCE",
@@ -36,6 +45,20 @@ _CANDIDATE_BODY_RE = re.compile(
 _LEVELS_RE = re.compile(r"shared\s+structure\s*(\d+)\s*;\s*emergence\s*(\d+)", re.IGNORECASE)
 _BULLETS = re.escape("-*" + chr(0x2022))      # hyphen, asterisk, bullet; built at run time to keep this file ASCII
 _LIMITATION_RE = re.compile(rf"^\s*(?:[{_BULLETS}]\s*)?(?P<lim>.+?)\s*->\s*(?P<src>.+?)\s*$")
+
+# --- successor contract "imp-001-text-v2" -------------------------------------------------
+# Line breaks are never collapsed here: the patterns below use [ \t] where the legacy ones use \s,
+# so a line break can only ever be a line break. Only the successor code paths use these objects.
+_V2_FAILED_LABEL = r"failed[ \t]+tests?(?:\(s\))?[ \t]*:"
+_V2_IDS_LABEL = r"property[ \t]+ids[ \t]*:"
+_V2_LABEL_RE = re.compile(rf"(?P<failed>{_V2_FAILED_LABEL})|(?P<ids>{_V2_IDS_LABEL})", re.IGNORECASE)
+_V2_LINE_START_RE = re.compile(rf"[ \t]*(?:[{_BULLETS}][ \t]*)?\Z")     # a line start, with an optional bullet
+_V2_MECHANISM_LABEL_RE = re.compile(r"\A\s*mechanism[ \t]*:", re.IGNORECASE)
+_V2_TRAILING_SEPARATOR_RE = re.compile(r"[\s;]+\Z")
+_V2_STRUCTURAL_RE = re.compile(rf"[\s;{_BULLETS}]")                     # tokens that never count as content
+_V2_LEVELS_RE = re.compile(r"shared[ \t]+structure[ \t]+([0-9]+)[ \t]*(?:;|,|\n)[ \t]*emergence[ \t]+([0-9]+)",
+                           re.IGNORECASE)
+_V2_LABEL_NAMES = {"failed": "failed test(s)", "ids": "property ids"}
 
 
 def _norm(text: str) -> str:
@@ -105,7 +128,76 @@ def _json_from_block(block: str):
     return value
 
 
-def validate_output(text: str, card_a, card_b, stop_reason: Optional[str]) -> dict:
+def _label_cut(body: str, start: int) -> Optional[int]:
+    """Where the structural separator in front of the label at `start` begins, or None if the label is misplaced.
+
+    A label is legal only at a line start (optionally after one bullet) or right after a `;`, ignoring
+    spaces and tabs. For a line-start label the separator begins at the start of its line, so indentation
+    and the bullet are part of it. A line break is never ignored: it is what makes a line start.
+    """
+    line_start = body.rfind("\n", 0, start) + 1
+    prefix = body[line_start:start]
+    if _V2_LINE_START_RE.match(prefix):
+        return line_start
+    if prefix.rstrip(" \t").endswith(";"):
+        return start
+    return None
+
+
+def _candidate_fields_v2(body: str):
+    """The successor candidate grammar (R3): (mechanism, failed tests, property ids), or a fault string.
+
+    Nothing is repaired, inferred or defaulted. The first fault found is reported, in this order: a
+    misplaced label, a duplicate label, a missing label, reversed order, then an empty field.
+    """
+    found = [(m.start(), m.end(), "failed" if m.group("failed") else "ids") for m in _V2_LABEL_RE.finditer(body)]
+    cuts = {}
+    for start, _end, kind in found:
+        cut = _label_cut(body, start)
+        if cut is None:
+            return f"misplaced label: {_V2_LABEL_NAMES[kind]}"
+        cuts[start] = cut
+    for kind in ("failed", "ids"):
+        if sum(1 for f in found if f[2] == kind) > 1:
+            return f"duplicate label: {_V2_LABEL_NAMES[kind]}"
+    for kind in ("failed", "ids"):
+        if not any(f[2] == kind for f in found):
+            return f"missing label: {_V2_LABEL_NAMES[kind]}"
+    (f_start, f_end, f_kind), (i_start, i_end, _) = found
+    if f_kind != "failed":
+        return "labels in reversed order"
+    # Field boundaries exclude the complete separator that belongs to the label that follows.
+    mech = _V2_TRAILING_SEPARATOR_RE.sub("", body[:cuts[f_start]])
+    mech = _V2_MECHANISM_LABEL_RE.sub("", mech, count=1).strip()
+    failed = _V2_TRAILING_SEPARATOR_RE.sub("", body[f_end:cuts[i_start]]).strip()
+    ids = body[i_end:].strip()
+    for name, value in (("mechanism", mech), ("failed-tests field", failed), ("property-ids field", ids)):
+        if not _V2_STRUCTURAL_RE.sub("", value):          # separator tokens never satisfy a non-empty field
+            return f"empty {name}"
+    return mech, failed, ids
+
+
+def _levels_v2(section: str):
+    """The successor DECLARED LEVELS grammar (R4): (shared structure, emergence) or None. Line breaks are kept."""
+    section = section[:-1] if section.endswith(".") else section
+    m = _V2_LEVELS_RE.fullmatch(section)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def validate_output(text: str, card_a, card_b, stop_reason: Optional[str], *, contract: str = CONTRACT_LEGACY) -> dict:
+    """Mechanical validity of one proposer output under the named contract (default: the historical one).
+
+    An unknown `contract` raises ValueError before any check runs; nothing falls back to either contract.
+    """
+    if not isinstance(contract, str) or contract not in CONTRACTS:
+        raise ValueError(f"unknown output contract {contract!r}; expected one of {CONTRACTS}")
+    result = _validate(text, card_a, card_b, stop_reason, contract)
+    if contract == CONTRACT_V2:
+        result["contract"] = CONTRACT_V2
+    return result
+
+
+def _validate(text: str, card_a, card_b, stop_reason: Optional[str], contract: str) -> dict:
     """Mechanical validity of one proposer output. `card_a`/`card_b` are the two parsed CharacterCards."""
     checks = _Checks()
     props = {p.id: ("A" if p in card_a.properties else "B") for p in (*card_a.properties, *card_b.properties)}
@@ -130,7 +222,8 @@ def validate_output(text: str, card_a, card_b, stop_reason: Optional[str]) -> di
                       "the text contains both proposal and no-fusion sections; exactly one output is allowed"):
         return _result(checks, kind, None)
 
-    parsed = _proposal(lines, card_a, card_b, checks, ids_in, props) if kind == "proposal" else _no_fusion(lines, checks, ids_in)
+    parsed = (_proposal(lines, card_a, card_b, checks, ids_in, props, contract) if kind == "proposal"
+              else _no_fusion(lines, checks, ids_in, contract))
     return _result(checks, kind, parsed)
 
 
@@ -142,7 +235,7 @@ def _result(checks: _Checks, kind: Optional[str], parsed: Optional[dict]) -> dic
 
 # --- proposal -----------------------------------------------------------------
 
-def _proposal(lines, card_a, card_b, checks, ids_in, props) -> Optional[dict]:
+def _proposal(lines, card_a, card_b, checks, ids_in, props, contract: str = CONTRACT_LEGACY) -> Optional[dict]:
     sec = _sections(lines, PROPOSAL_MARKERS)
     if not checks.add("template_structure", sec is not None,
                       "every proposal heading must appear exactly once, in template order: " + "; ".join(PROPOSAL_MARKERS)):
@@ -200,11 +293,16 @@ def _proposal(lines, card_a, card_b, checks, ids_in, props) -> Optional[dict]:
                "the cited property ids must include at least one from each parent")
 
     # declared levels and provenance
-    lv = _LEVELS_RE.search(sec["DECLARED LEVELS"])
-    shared, emergence = (int(lv.group(1)), int(lv.group(2))) if lv else (None, None)
+    if contract == CONTRACT_V2:
+        lv = _levels_v2(sec["DECLARED LEVELS"])
+    else:
+        m_lv = _LEVELS_RE.search(sec["DECLARED LEVELS"])
+        lv = (int(m_lv.group(1)), int(m_lv.group(2))) if m_lv else None
+    shared, emergence = lv if lv is not None else (None, None)
     parsed["declared_levels"] = {"shared_structure": shared, "emergence": emergence}
     checks.add("declared_levels_present", lv is not None and shared in (1, 2, 3) and emergence in (2, 3),
-               "need 'shared structure <1-3>; emergence <2|3>'")
+               "need 'shared structure <1-3>' then one separator (';', ',' or one line break) then 'emergence <2|3>'"
+               if contract == CONTRACT_V2 else "need 'shared structure <1-3>; emergence <2|3>'")
     prov = _norm(sec["DECLARED PROVENANCE"])
     parsed["declared_provenance"] = sec["DECLARED PROVENANCE"].strip()
     checks.add("provenance_declared", prov in PROVENANCES, "must be 'Defensibly Derived' or 'Invented Bridge'")
@@ -234,7 +332,7 @@ def _proposal(lines, card_a, card_b, checks, ids_in, props) -> Optional[dict]:
 
 # --- no-fusion ----------------------------------------------------------------
 
-def _no_fusion(lines, checks, ids_in) -> Optional[dict]:
+def _no_fusion(lines, checks, ids_in, contract: str = CONTRACT_LEGACY) -> Optional[dict]:
     statement = _marker_lines(lines, "STATEMENT")
     ok_statement = len(statement) == 1 and _norm(statement[0][1]) == "no defensible fusion found"
     if not checks.add("template_structure", ok_statement, "need exactly one 'STATEMENT: no defensible fusion found'"):
@@ -255,14 +353,23 @@ def _no_fusion(lines, checks, ids_in) -> Optional[dict]:
     checks.add("candidate_count_and_numbering", 1 <= len(candidates) <= 3 and numbers == list(range(1, len(candidates) + 1)),
                f"need 1-3 candidates numbered 1..n in order; got {numbers}")
 
-    parsed_c, rejected_ok, ids_ok, details = [], True, True, []
+    parsed_c, rejected_ok, ids_ok, details, malformed = [], True, True, [], []
     for n, body in candidates:
-        m = _CANDIDATE_BODY_RE.match(body)
-        if not m:
-            rejected_ok = ids_ok = False
-            details.append(f"candidate {n}: need '<mechanism>; failed test(s): <...>; property ids: <...>'")
-            continue
-        mech, failed, ids = m.group("mech").strip(), m.group("failed").strip(), m.group("ids").strip()
+        if contract == CONTRACT_V2:
+            fields = _candidate_fields_v2(body)
+            if isinstance(fields, str):
+                malformed.append(f"candidate {n}: {fields}")
+                rejected_ok = ids_ok = False
+                details.append(f"candidate {n}: labels malformed, not evaluated")
+                continue
+            mech, failed, ids = fields
+        else:
+            m = _CANDIDATE_BODY_RE.match(body)
+            if not m:
+                rejected_ok = ids_ok = False
+                details.append(f"candidate {n}: need '<mechanism>; failed test(s): <...>; property ids: <...>'")
+                continue
+            mech, failed, ids = m.group("mech").strip(), m.group("failed").strip(), m.group("ids").strip()
         good, bad = ids_in(ids)
         if not mech or not failed:
             rejected_ok = False
@@ -271,6 +378,8 @@ def _no_fusion(lines, checks, ids_in) -> Optional[dict]:
             ids_ok = False
             details.append(f"candidate {n}: property ids must be real and non-empty (unknown: {sorted(set(bad))})")
         parsed_c.append({"candidate": n, "mechanism": mech, "failed_tests": failed, "property_ids": good})
+    if contract == CONTRACT_V2:
+        checks.add("candidate_labels_well_formed", not malformed, "; ".join(malformed))
     checks.add("candidates_each_rejected", rejected_ok and bool(candidates), "; ".join(details))
     checks.add("candidate_property_ids_valid", ids_ok and bool(candidates), "; ".join(details))
     norms = [_norm(c["mechanism"]) for c in parsed_c]
@@ -301,4 +410,4 @@ def assess_reproducibility(record: dict, status: str) -> dict:
     return {"verdict": "NOT REPRODUCIBLE" if missing else "REPRODUCIBLE", "missing_fields": missing}
 
 
-__all__ = ["INVALID", "VALID", "assess_reproducibility", "validate_output"]
+__all__ = ["CONTRACTS", "CONTRACT_LEGACY", "CONTRACT_V2", "INVALID", "VALID", "assess_reproducibility", "validate_output"]
