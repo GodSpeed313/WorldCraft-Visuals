@@ -4691,3 +4691,371 @@ Recorded 2026-11-24 22:17:22 -0500 (machine clock). The operator's review of the
   line was set to EXERCISED IN A PULL REQUEST, NOT MERGED in `af6cb58`. This history departs from the AUTH-016 to
   AUTH-018 precedent, in which each entry was committed already carrying that status; the final text matches.
 - **Name match alone (added at the operator's request).** `test_a_profile_that_matches_a_fusion_in_every_checked_respect_but_declares_no_origin_is_an_ordinary_character`, added in `78cfa7d`, pins that a profile with a fusion's exact name, seven slots and ability name and description but no `fusion_origin` passes as an ordinary character, has origin None, stays selectable, and yields no "recorded from" sentence in either selection order; the suite is now 640 tests (607 existing + 33 new).
+
+---
+
+### AUTH-019 closure
+
+**Status: AUTH-019 SPENT AND CLOSED.** Merged as `be5dc82` (PR #26, merge commit, 2026-11-25 03:31:30 UTC, per GitHub).
+**Suite:** the implementer ran the full suite on `main` at `be5dc82`: 640 tests OK; the `main` CI run on `be5dc82` concluded `success` on Python 3.10, 3.11 and 3.12 (run 45540579341, per GitHub, read 2026-12-02).
+**Recorded:** 2026-12-03 00:07:43 -0500 (machine clock).
+
+AUTH-019 has been exercised in full and holds no remaining authority. This record authorizes nothing further. It supersedes the entry's earlier "NOT MERGED" status line without editing that line.
+
+---
+
+## AUTH-020
+
+```
+Authorizes:        An explicit, versioned output-contract selector in the IMP-001 proposer
+                   validator, and one successor text contract ("imp-001-text-v2"). The successor
+                   reads no-fusion candidate fields when their labels start lines, as well as in
+                   the original semicolon form, and it widens only the separator syntax of
+                   DECLARED LEVELS. The historical contract ("imp-001-m2") stays the default and
+                   is unchanged in code and behavior. Also records the AUTH-019 closure above
+                   and this entry.
+Target scope:      proposer/m2_validate.py              (validate_output signature + dispatch;
+                                                         new successor-only functions; constants)
+                   proposer/tests/test_output_contract_v2.py  (new; synthetic fixtures only)
+                   docs/authorizations.md               (AUTH-019 closure + this entry + the operator
+                                                         statement + the implementation verification
+                                                         record, all append-only)
+                   proposer/m2_harness.py               (NOT changed; it keeps the default contract)
+                   proposer/inputs/req_001_v1.0_sections_1-5.md (NOT changed)
+Route:             operator issuance -> Stage 1, local: feature branch from `be5dc82`,
+                   implementation, verification against the Stage 1 criteria, full diff and
+                   verification record presented to the operator, no commit and no push ->
+                   operator approval -> Stage 2, remote: commit, push the authorized branch,
+                   pull request, CI verification on all three Python versions. The implementer
+                   does NOT merge. The PR merge and any closure record are separate acts on the
+                   operator's approval.
+Granted by:        Kevin Brown, operator
+Granted at:        2026-12-02 23:50 America/New_York (the machine-clock reading taken when the operator's
+                   issuance message was processed, as that message instructs)
+Basis:             The read-only output-contract audit of 2026-12-02 (Claude Code, handoff v2,
+                   reported in chat; baseline `be5dc82`); the second reviews by Claude and
+                   ChatGPT on 2026-12-02; the operator's decisions summarized below, including approval of amendments A-D
+                   and of R3(d) as drafted; IMP-001 M2
+                   Retrospective Lessons 001 (SHA-256 30c4c8a8…df0b), cited as research
+                   evidence only
+Status:            ISSUED — EXERCISED IN A PULL REQUEST, NOT MERGED
+```
+
+### Operator statement (verbatim)
+
+> AUTH-020 — ISSUED as drafted in AUTH-020_Output_Contract_Reliability_Draft_v2.md.
+>
+> SHA-256:
+> b8c5e3894d168f2fb6490c19c0888ad38f831e33f855bf5aacee4d93db210bc3
+>
+> I approve:
+> - Amendments A–D.
+> - Mixed-delimiter rule R3(d), in both directions.
+> - All three disclosed implementation choices.
+>
+> Additional execution requirements:
+> - Preserve, disclose and test the existing `---` divider behavior.
+> - Create the local feature branch `auth-020-output-contract` before implementation. All Stage 1 changes must remain uncommitted on that branch. Main must remain untouched.
+> - Preserve the Stage 2 commit order: authorization register, tests, implementation.
+> - Report the PR URL, head SHA and CI results in chat after Stage 2. Preserve them for the eventual AUTH-020 closure record.
+>
+> Granted by: Kevin Brown, operator.
+> Granted at: Record the current machine date and time in America/New_York.
+>
+> Verify the unsigned v2 document hash before completing the operator statement. Preserve the original unsigned document so its recorded hash remains independently verifiable.
+>
+> Proceed with Stage 1 implementation and local verification only.
+>
+> All authorized scope restrictions, acceptance criteria, evidence protections and stop conditions remain in force.
+>
+> Return the full diff and verification record for independent review.
+>
+> Do not commit, push, merge, initiate paid model calls or proceed to Stage 2 without my explicit approval.
+
+**Issuance record.** The issuance adopts the unsigned draft `AUTH-020_Output_Contract_Reliability_Draft_v2.md`
+(SHA-256 `b8c5e3894d168f2fb6490c19c0888ad38f831e33f855bf5aacee4d93db210bc3`, 28,538 bytes). The implementer
+recomputed that hash from the file on disk before completing this entry, and it matched the hash in the operator
+statement. The v1 draft (`AUTH-020_Output_Contract_Reliability_Draft.md`, SHA-256
+`a381f2485ade221ef5fc695b1d7736f969b8fc2f4ccc6c2077f1c1ffcd185b06`) and the v2 file were not modified, so both
+hashes stay independently verifiable. The entry below is the v2 register text, Part 2 of that draft, with these
+edits only, which the operator did not list and which they may reject:
+- the AUTH-019 closure placeholders (merge timestamp, suite count and CI result, machine clock) are filled with
+  values read from GitHub and the machine;
+- the entry's `Granted at` is filled with the machine-clock reading taken when the issuance message was
+  processed, as the operator statement instructs;
+- the entry's `Status` line reads "ISSUED — EXERCISED IN A PULL REQUEST, NOT MERGED", following the AUTH-019
+  precedent in which the entry is committed already carrying the status its pull request gives it, in place of
+  the draft's "ISSUED; NOT YET EXERCISED";
+- this paragraph, the operator statement above and the verification record below are added.
+
+**What this entry is.** It authorizes implementation work. It does not amend IMP-001 M2. M2's official verdict stays INVALID, and the experiment stays sealed with its one attempt consumed. Nothing done under this entry evaluates, replays or re-scores the M2 output.
+
+**Operator decisions recorded (summarized, not quoted).**
+1. Option B now: the validator accepts multiline candidates. Option C, a versioned structured JSON contract, is the long-term direction and is not authorized here.
+2. Scope: the candidate-field grammar and the DECLARED LEVELS separator only. The limitation grammar stays unchanged and gets a characterization test.
+3. Historical behavior is kept through an explicit contract selector. It is not kept by changing the existing grammar.
+4. Fixtures are synthetic. The frozen M2 output is not copied into the repository.
+5. Enforcing "no trailing text" is deferred to Option C.
+6. Tighter semantic checks are deferred: a test-ID enumeration, a property-relevance check and near-duplicate detection.
+7. A live structured-output provider probe is acceptable in principle under its own future authorization. None is authorized here.
+8. Amendments A-D approved: A, structural separator removal from field boundaries; B, logical line
+   boundaries preserved through extraction, with R4 distinguishing one line break from several;
+   C, the network authorization wording below replaces every absolute network prohibition; D,
+   acceptance split into Stage 1 (local) and Stage 2 (remote), with the operator statement and the
+   implementation verification record inside the append-only register scope.
+9. R3(d) accepted as drafted. Both directions of mixed formatting are permitted, and each has its
+   own acceptance test.
+
+**Rules.**
+
+- **R1 Selector.** `validate_output` gains a keyword-only parameter `contract`, defaulting to `"imp-001-m2"`. The module defines exactly two contract identifiers, `"imp-001-m2"` and `"imp-001-text-v2"`, as named constants. Any other value raises `ValueError` before any check runs. No verdict is produced, and nothing falls back to either contract.
+- **R2 Legacy unchanged.** Under `"imp-001-m2"`, every input gives a result identical to the base in verdict, check names, check order, details and parsed content. The existing objects `_CANDIDATE_BODY_RE`, `_LEVELS_RE`, `_LIMITATION_RE`, `_CANDIDATE_RE`, `_marker_lines`, `_sections`, `_proposal`, `_no_fusion` and `assess_reproducibility`, and the candidate joining step inside `_no_fusion`, keep their behavior. Any refactor that touches them must leave their results identical, and acceptance criterion 4 proves this. The legacy result dict gains no keys. `m2_harness.py` is not edited and keeps calling the default.
+- **R3 Successor candidate grammar.** This rule applies only under `"imp-001-text-v2"`, to each candidate body after the existing joining step. That step joins a candidate's lines with LF and is unchanged. Line endings are normalized as today (CRLF and lone CR to LF) before parsing, and CRLF and LF are treated as equivalent.
+  - **Line boundaries are preserved (Amendment B).** From the normalized body until every R3 check has finished, no step may replace, collapse or join line breaks into spaces. "Start of a line" means the start of the body or the position right after an LF in the body, and it is judged on the text as it stands, never on whitespace-collapsed text. A pattern class such as `\s` must not be used where it would let a line break stand in for a space or tab in a position test.
+  - **(a) Detection.** Every occurrence of a recognized label in the body is found, case-insensitively. The labels are the same tokens the legacy grammar uses: `failed test(s):` (including `failed test:` and `failed tests:`) and `property ids:`. Each label must occur exactly once.
+  - **(b) Legal position.** An occurrence is legal only if one of two things comes right before it, ignoring spaces and tabs (a line break is not ignored; it is what makes a line start):
+    - the start of a line, optionally followed by one bullet (`-`, `*` or `•`) and its spaces; or
+    - a `;`.
+
+    Any other occurrence, including a label quoted inside the mechanism prose, makes the candidate malformed. This deliberately rejects some legitimate prose that quotes a label. That limitation is accepted for the interim text contract.
+  - **(c) Order and content (Amendment A).** `failed test(s):` comes before `property ids:`. Field boundaries exclude the complete structural separator that belongs to the label that follows: any `;`, the spaces, tabs, line breaks and indentation before that label, and the optional bullet and its spaces, exactly as admitted by (b). Only the bullet that sits immediately before a label on that label's own line is part of the separator. A bullet character inside real content stays content.
+    - Mechanism: the text before the first label, with the separator removed and an optional leading `Mechanism:` label stripped.
+    - Failed tests: the text between the two labels, with the separator that belongs to `property ids:` removed.
+    - Property ids: the text after the second label.
+
+    All three must be non-empty. Structural separator tokens never satisfy a non-empty requirement: a field is empty if, after whitespace is removed, nothing remains or only `;` and bullet characters remain.
+  - **(d) Mixed delimiters (operator ruling).** Each label's position is judged on its own, so one candidate may use `;` before one label and a line start before the other. Both directions are permitted: (i) the first label `;`-delimited and the second label line-start; (ii) the first label line-start and the second label `;`-delimited. Each direction has its own dedicated acceptance test (criterion 8). Every other label-position, uniqueness, ordering and non-empty requirement stays in force.
+  - **(e) Unchanged checks.** Semicolons inside the mechanism are ordinary text. The checks that follow extraction are unchanged in meaning: real property ids, the candidate count and 1..n numbering, distinctness and the fewer-than-three explanation.
+  - **(f) Diagnostics.** A malformed candidate fails a new successor-only check, `candidate_labels_well_formed`. Its detail names the candidate number and the specific fault: a duplicate label, a misplaced label, a missing label, a reversed order, or an empty mechanism, failed-tests or property-ids field (including a field that holds only structural separator tokens). That candidate is not evaluated further. `candidates_each_rejected` and `candidate_property_ids_valid` then fail for it with the detail "candidate n: labels malformed, not evaluated". Nothing is repaired, inferred or defaulted.
+- **R4 Successor levels grammar.** Under `"imp-001-text-v2"`, the DECLARED LEVELS section text must match exactly, case-insensitively, `shared structure <n>`, then one separator, then `emergence <n>`. The section text is taken as the shared `_sections` returns it today (stripped, with lines beginning `---` already dropped; unchanged and shared with legacy), then after removing one optional trailing `.`. Its line breaks are LF and are preserved to the end of the check (Amendment B).
+  - The separator is exactly one of: a single `;`, a single `,`, or a single line break (one LF). Only spaces or tabs may sit on either side of it. Whitespace of any other kind (form feed, vertical tab, no-break space and the like) is rejected.
+  - A line holding only spaces or tabs between the two parts counts as a second line break.
+  - Rejected: no separator, a doubled separator (including `;` or `,` followed by a line break), the reversed order, a duplicate declaration, more than one line break between the two, and any other text in the section.
+  - Duplicate `DECLARED LEVELS` headings already fail `template_structure` in the shared `_sections`, before any levels check. That stays unchanged under both contracts. A test pins that neither copy is overwritten, merged or parsed.
+  - The permitted values and their meaning are unchanged: shared structure 1–3, emergence 2 or 3.
+  - This is stricter than the legacy grammar about surrounding prose. That is deliberate.
+- **R5 Limitation grammar unchanged.** `limitations_sourced` behaves identically under both contracts. A characterization test pins the current behavior: one `limitation -> source` per line, a wrapped limitation does not match, and a line with no `->` contributes no entry.
+- **R6 Result labelling.** A successor result carries `"contract": "imp-001-text-v2"`. Nothing in code, tests, messages or the PR may describe a successor VALID result as evidence of defensibility, creativity or correctness. The module docstring already says this, and the successor keeps it.
+
+**Limits and disclosures (part of this authorization).**
+- The successor fixes extraction only. Under both contracts, `failed test(s)` is still only checked for being non-empty. Property ids are still checked for existence, not for relevance. Distinctness is still exact text after normalization. Trailing text after a no-fusion report is still not detected.
+- No live run uses the successor contract. Wiring it into a future experiment needs its own authorization.
+- The fixtures reproduce the layout of the M2 output, not its words. No test reads, copies or evaluates any file under `C:\Users\User\WorldCraft-Evidence\`.
+- The shared `_sections` drops any line beginning `---` before R4 sees the section text. The successor inherits this, because changing `_sections` would change legacy results. A `---` line between the two parts of the levels declaration is therefore judged as a single line break. A test pins this behavior and it is disclosed here.
+
+**Network (Amendment C).** No proposer, model-provider, token-count or inference API calls are authorized. Network access is permitted solely for the GitHub operations explicitly required by this authorization:
+- Read-only repository metadata verification.
+- Branch publication and PR creation after explicit operator approval.
+- CI status verification.
+
+No other network activity is authorized. Merging remains prohibited.
+
+**Stages (Amendment D).** Acceptance is divided into two stages.
+- **Stage 1 — Local verification.** Complete the implementation, the regression suite, the legacy identity comparison, the mutation checks and the protected-file verification. Present the full diff and the verification record to the operator before pushing. Nothing is committed or pushed in Stage 1.
+- **Stage 2 — Remote verification.** After explicit operator approval, commit the approved implementation and verification record, push the authorized branch, open the PR and verify CI on all three Python versions. Report the PR URL, head SHA and CI results. Stop without merging.
+
+The operator statement and the implementation verification record are inside the authorized append-only scope of `docs/authorizations.md`. The record carries the Stage 1 local results. The PR URL, head SHA and CI results are reported to the operator and are not committed back to the branch, so the head SHA stays the approved one.
+
+**Acceptance criteria.** Every test uses synthetic text built in the test file. The test file may use the existing dev cards through the existing `m2_support` helpers, which are read and never edited. No test reads a private file or evidence.
+
+*Stage 1 — local (criteria 1-19).*
+
+1. All existing tests pass unmodified: 640 at base. No existing test file is edited, and no assertion is weakened or removed.
+2. Full discovery passes locally.
+3. `validate_output` called with no `contract` argument behaves as `"imp-001-m2"`. An unknown identifier, an empty string and `None` each raise `ValueError`.
+4. **Legacy identity.** For every no-fusion and proposal text used in the new tests, including every R3 and R4 variant, the legacy result at the base equals the legacy result on the branch, compared as the full result dict. The base results come from the base module, loaded from a throwaway copy of `be5dc82`, never from the working tree. The diff shows `_CANDIDATE_BODY_RE`, `_LEVELS_RE`, `_LIMITATION_RE`, `_CANDIDATE_RE`, `_marker_lines` and `_sections` unchanged.
+5. **The intended fix.** A synthetic three-candidate no-fusion text in the M2 layout passes every candidate check under the successor and fails `candidates_each_rejected` and `candidate_property_ids_valid` under legacy. The layout: multiline mechanisms, semicolons inside the mechanism, a blank line, then `Failed test(s):` and `Property ids:` each starting a line.
+6. The original single-line semicolon form passes under both contracts with the same parsed fields.
+7. These variants pass under the successor: indentation, `-`, `*` and `•` bullets, label case changes, and CRLF and LF line endings.
+8. **Mixed delimiters, one dedicated test per direction.** (a) First label `;`-delimited, second label line-start: passes, with the expected parsed fields. (b) First label line-start, second label `;`-delimited: passes, with the expected parsed fields. The two tests are separate and separately named.
+9. Each of these is rejected under the successor with the specific `candidate_labels_well_formed` detail: a duplicate label (including a case-variant duplicate), a label inside the mechanism prose, a missing label, the reversed order, an empty mechanism, and whitespace-only failed-tests and property-ids fields.
+10. **Structural separators never fill a field (Amendment A).** Negative tests, each rejected with the empty-field detail:
+    - an empty mechanism immediately followed by the `failed test(s):` label with each supported bullet style (`-`, `*`, `•`), three cases;
+    - an empty failed-tests field immediately followed by the `property ids:` label with each supported bullet style, three cases;
+    - the same two fields empty with only a `;`, only indentation, or only a line break before the next label, and with CRLF in place of LF;
+    - a property-ids field made only of `;`, bullet characters or whitespace.
+
+    Positive controls: a field whose real content contains a bullet character, or ends in one on an earlier line, is accepted with its content intact.
+11. **Line boundaries preserved (Amendment B), candidates.** (a) A label at a line start passes under both LF and CRLF. (b) The same text with the line break before that label replaced by a single space is rejected as a misplaced label, which shows that no step collapsed the break. (c) A line break inside the mechanism survives into the parsed mechanism text, with CRLF normalized to LF.
+12. An attempt to inject a candidate boundary is rejected or isolated, not merged into a neighboring candidate: a `CANDIDATE n:` line placed inside another candidate's body, out of sequence.
+13. Under the successor, an unknown property id is still rejected and bad numbering is still rejected.
+14. The levels table under the successor:
+    - `shared structure 3; emergence 2` accepted;
+    - `shared structure 3, emergence 2` accepted;
+    - `shared structure 3` then one line break then `emergence 2` accepted, under both LF and CRLF;
+    - spaces or tabs on either side of a `;`, a `,` or the single line break accepted;
+    - `shared structure 3 emergence 2` rejected;
+    - `shared structure 3,, emergence 2` rejected;
+    - `shared structure 3;` then a line break then `emergence 2` rejected;
+    - `emergence 2; shared structure 3` rejected;
+    - a duplicate declaration inside one section rejected;
+    - two line breaks between the parts rejected, and a line of only spaces or tabs between the parts rejected;
+    - a form feed or no-break space around the separator rejected;
+    - duplicate `DECLARED LEVELS` headings: `template_structure` fails under both contracts and no levels are parsed from either copy;
+    - a `---` line between the parts: the result is pinned, as disclosed above;
+    - shared structure 4 and emergence 1 rejected.
+
+    The legacy behavior on each row is pinned too.
+15. The characterization test for R5 passes under both contracts with identical results.
+16. **Determinism.** The same input validated twice gives an identical result dict.
+17. **Mutation checks.** In a throwaway copy, never in the repository, each of these is broken in turn by an exact-match edit that must apply exactly once, and each break is caught by a test:
+    - the unknown-contract `ValueError`;
+    - the exactly-once label count;
+    - the legal-position check;
+    - the order check;
+    - each of the three non-empty checks;
+    - the separator removal in field boundaries, for the `;`, the line-break and indentation, and the bullet stripping, each broken separately (Amendment A);
+    - the line-boundary preservation, by collapsing line breaks to spaces before the position check (Amendment B);
+    - the R4 single-separator rule;
+    - the R4 single-line-break rule;
+    - the R4 other-whitespace rejection;
+    - the R4 exact-match rule;
+    - the legacy default.
+
+    The record goes in the verification record.
+18. `proposer/inputs/req_001_v1.0_sections_1-5.md`, `EXPECTED_PACKET_SHA256`, `SYSTEM_PROMPT` and `m2_harness.py` are byte-identical to the base, shown by diff. The implementation touches only the three target-scope files.
+19. No new dependency. No proposer, model-provider, token-count or inference API call. In Stage 1 the only network activity is the read-only GitHub repository metadata lookups of Part 3 step 2. Any isolated Python check runs with `-I -B`.
+
+*Stage 2 — remote (criteria 20-24).*
+
+20. The operator's explicit approval of Stage 1 is on record before any commit or push. The content pushed is identical to the diff the operator approved, checked by a diff hash taken at approval and again before the push. Any difference stops the work.
+21. The approved changes are committed in this order: the register entry, the tests, the implementation. Only the authorized branch `auth-020-output-contract` is pushed. A PR is opened and is not merged.
+22. CI passes on the PR head on all three Python versions.
+23. The PR description states that M2's verdict is unchanged and that no M2 artifact was read by any test.
+24. The implementer reports the PR URL, the head SHA and the CI results, then stops without merging.
+
+**Stop conditions.** Stop and ask if any of these happens:
+- an edit outside the target scope becomes necessary;
+- any legacy result changes;
+- an existing test would need editing;
+- the packet hash, REQ-001 text, system prompt or harness would change;
+- a test would need an evidence or private file;
+- the successor grammar cannot satisfy R3 without accepting an R3(b) violation;
+- R3 or R4 cannot be satisfied without changing `_sections`, the candidate joining step or any other shared extraction code;
+- any network activity beyond the GitHub operations listed under Network becomes necessary;
+- a commit, push or PR would be needed before the operator approves Stage 1;
+- the content to push differs from the diff the operator approved.
+
+### This authorization does NOT authorize
+
+- Any change to REQ-001, `SYSTEM_PROMPT`, the packet, `EXPECTED_PACKET_SHA256`, `m2_config.py`, `m2_request.py`, `m2_provider.py`, `m2_harness.py` or `m2_evidence.py`.
+- Any read, copy, replay or evaluation of the M2 evidence. No replacement or diagnostic verdict for M2.
+- Any proposer, model-provider, token-count or inference API call, dry run, live experiment or use of the consumed M2 attempt.
+- Any network activity other than the GitHub operations listed under Network above.
+- Any commit, push, branch publication or PR creation before the operator approves Stage 1.
+- A structured-output (Option C) contract, schema or provider probe.
+- Trailing-text enforcement. Any test-ID enumeration, property-relevance check or near-duplicate detection.
+- Any change to `fusion_synthesis/`, `fusion_engine/`, `fusion_viewer/`, `server.py`, `dashboard.html` or any governance ruling.
+- Any change to the shared extraction code (`_sections`, `_marker_lines`, `_CANDIDATE_RE`, the candidate joining step).
+- Touching the two untracked scratch notes, or `.letta/`. Merging the pull request.
+
+**Obligation.** "AUTH-020 SPENT AND CLOSED" is appended, append-only, in the next authorized PR that touches `docs/authorizations.md`.
+
+Per the register's standing rule, this entry authorizes only what it names. It does not amend, broaden or reinterpret any other entry or document.
+
+### Implementation and verification record (Stage 1, local; written before any commit)
+
+Recorded 2026-12-03 00:07:43 -0500 (machine clock). This is the Stage 1 record. The PR URL, the head SHA and the CI results exist only
+after Stage 2; they are reported to the operator in chat and are not committed back to the branch, so the head SHA
+stays the approved one. The operator asked that they be preserved for the eventual AUTH-020 closure record.
+
+- **Branch and state.** Local branch `auth-020-output-contract`, created from `be5dc82` before any implementation.
+  `main` is untouched and still at `be5dc82`. At the time of this record nothing is committed, pushed or opened.
+  Files changed in the working tree: `proposer/m2_validate.py` (+124 -15), the new
+  `proposer/tests/test_output_contract_v2.py` (511 lines) and this register, append-only. Not touched:
+  `proposer/m2_harness.py`, `proposer/inputs/req_001_v1.0_sections_1-5.md`, `proposer/m2_config.py`
+  (`EXPECTED_PACKET_SHA256`), `proposer/m2_request.py` (`SYSTEM_PROMPT`), `proposer/m2_provider.py`,
+  `proposer/m2_evidence.py`, `proposer/packet.py`, `fusion_synthesis/`, `fusion_engine/`, `fusion_viewer/`,
+  `server.py`, `dashboard.html`, any existing test file, `.letta/`, the two untracked scratch notes, and
+  `C:\Users\User\WorldCraft-Evidence\`.
+- **Baseline.** `be5dc82` is the merge of PR #26, merged 2026-11-25 03:31:30 UTC. The full suite on `main` at
+  `be5dc82` is 640 tests OK. The `main` CI run on that commit (run 45540579341) succeeded on Python 3.10, 3.11 and
+  3.12.
+- **Tests (criteria 1, 2).** Full discovery (`unittest discover -p "test_*.py"`) is 684 tests OK (640 existing + 44
+  new) on Python 3.12.10, the only runtime on the implementer's machine; the 3.10 and 3.11 results are CI's
+  and arrive in Stage 2. The core `test_engine` run is 46 OK. No existing test was edited. The new tests alone:
+  44 OK. The full run was repeated on the final working tree, with this register already appended: 684 OK.
+- **Red before green.** The tests were written first. Against the unmodified module the final test file reports
+  44 of 44 tests in error (153 error events counting subtests singly): 152 `TypeError` for the missing `contract`
+  keyword and 1 `AttributeError` for the missing constants. An earlier draft of the file had one test that passed on
+  the unmodified module for the wrong reason (`TypeError` from the missing parameter); it was strengthened with a
+  signature check before the code was written. The red run was taken again on the final file against a throwaway
+  copy of `be5dc82`, which itself passes its 640 tests.
+- **Legacy identity (criterion 4).** The base module was loaded from a throwaway copy of `be5dc82` made with
+  `git archive` outside the repository (its `proposer/m2_validate.py` has SHA-256
+  `2f32e1db121d7422e1a55eedf73b0be2e225522acf238412c24794114b262ac7`, equal to `git show be5dc82:` of that file), never
+  from the working tree. Every text passed to `validate_output` while the new tests ran was recorded: 295 calls,
+  186 distinct texts, covering every no-fusion and proposal text in the new tests and every R3 and R4 variant. For
+  each, the base result was compared as the full result dict with the branch result called with no `contract`
+  argument and with `contract="imp-001-m2"`: 372 comparisons, 0 mismatches. No legacy result gains a key. The diff
+  leaves `_CANDIDATE_BODY_RE`, `_LEVELS_RE`, `_LIMITATION_RE`, `_CANDIDATE_RE`, `_marker_lines` and `_sections`
+  textually unchanged; `_CANDIDATE_BODY_RE.match(body)` moved one indent level into the legacy branch of
+  `_no_fusion`.
+- **Mutation checks (criterion 17).** Nineteen mutations were applied in turn, in a throwaway copy of the working
+  tree outside the repository, each by an exact-match edit that must apply exactly once (the runner refuses an
+  edit that does not), and each was caught by a test: the unknown-contract `ValueError`; the exactly-once label
+  count; the legal-position check; the order check; each of the three non-empty checks (three mutations); the
+  separator removal, in four forms (a `;` not stripped; indentation and bullet not part of the separator; bullet
+  characters counted as content; semicolons counted as content); the line-boundary preservation (line breaks
+  collapsed to spaces before the position check); the R4 single-separator rule (separator optional, and
+  separator repeatable); the R4 single-line-break rule; the R4 other-whitespace rejection; the R4 exact-match rule
+  (`search` for `fullmatch`); the legacy default; and the line-break part of the separator removal. That last one
+  needs two coordinated edits, each applying exactly once, because line breaks are removed twice (by the
+  separator pattern and by `.strip()`), so breaking either alone changes nothing observable. The unmutated copy
+  passed before the runs and the restored copy passed after them.
+- **Protected files (criterion 18).** A diff against `be5dc82` of `proposer/inputs/`, `proposer/m2_harness.py`,
+  `proposer/m2_config.py` (`EXPECTED_PACKET_SHA256` is `de29933e...`, unchanged), `proposer/m2_request.py`
+  (`SYSTEM_PROMPT`), `proposer/m2_provider.py`, `proposer/m2_evidence.py`, `proposer/packet.py`, `fusion_synthesis/`,
+  `fusion_engine/`, `fusion_viewer/`, `server.py`, `dashboard.html` and `docs/` (before this record was added)
+  is empty.
+- **File hashes at this record.** `proposer/m2_validate.py`: 21,743 bytes, SHA-256 `1f30c0ee1f4e6b9692688da5181630069efb8bc12036c9f187e7d8dbfd8c8d3d`.
+  `proposer/tests/test_output_contract_v2.py`: 29,452 bytes, SHA-256 `bddc8f495486d4afad0cbdbbe74b0c955b5324fbee086a9f809ccc1fef739aac`. The hash of this register
+  cannot be stated inside it; it is in the operator report.
+- **No model, network or other API activity (criterion 19).** The only network activity was read-only GitHub
+  repository metadata (PR #26's merge time, the CI run on `be5dc82`, `main`'s remote ref). Nothing was fetched into
+  the repository or pushed. No test reads a private file or any M2 evidence; the fixtures reproduce the layout of
+  the M2 output, not its words, and are built in the test file. Isolated Python checks ran with `-I -B`.
+- **Implementation choices to review.**
+  - The selector is `validate_output(..., *, contract="imp-001-m2")`. The original body became `_validate`, and
+    `validate_output` is now the public wrapper that validates the identifier, dispatches, and adds
+    `"contract": "imp-001-text-v2"` to a successor result, including its early-return results. `_proposal` and
+    `_no_fusion` take an optional `contract` argument that defaults to the legacy contract. `__all__` also lists
+    the three new constants.
+  - Successor label tokens use `[ \t]` between words, not `\s`, so a label split across a line break is not a
+    label. The same holds for the levels words: `shared structure <n>` and `emergence <n>` need spaces or tabs
+    between the words and the number, which the legacy `\s*` does not require, and digits are ASCII `[0-9]`. A
+    leading zero (`03`) therefore still reads as 3.
+  - When a candidate has several faults the first is reported, in this order: a misplaced label (by position), a
+    duplicate label, a missing label, reversed order, then an empty field. The fault strings are `misplaced
+    label: <label>`, `duplicate label: <label>`, `missing label: <label>`, `labels in reversed order`, `empty
+    mechanism`, `empty failed-tests field`, `empty property-ids field`.
+  - The separator that belongs to a label is removed by the same position logic that admits the label. A run of
+    `;` and whitespace before it is removed, and only the bullet on that label's own line. A bullet character
+    inside real content stays content. A field is empty if only whitespace, `;` and bullet characters remain.
+  - Under the successor the `declared_levels_present` check names the new grammar in its `detail`, so that one
+    detail string differs between contracts. The R5 characterization tests normalize it and compare everything
+    else, including `limitations_sourced` and the parsed limitation entries.
+  - A candidate that fails `candidate_labels_well_formed` also fails `candidates_each_rejected` and
+    `candidate_property_ids_valid` with "candidate n: labels malformed, not evaluated". The count, numbering,
+    distinctness and fewer-than-three checks still run on the rest.
+- **The `---` divider (disclosed and pinned).** The shared `_sections` drops any line beginning `---` before the
+  levels grammar sees the section text. The successor inherits this, so `shared structure 3`, a `---` line, then
+  `emergence 2` is judged as one line break and accepted; the legacy grammar rejects it. Three divider forms
+  (`---`, `--- note`, an indented `---`) are pinned by a test, and a real blank line next to a divider is still
+  rejected as a second break. `_sections` was not changed.
+- **Limits that stand.** The successor fixes extraction only. `failed test(s)` is still only checked for being
+  non-empty, property ids for existence, and distinctness is still exact text after normalization. Trailing text
+  after a no-fusion report is still not detected. Prose that quotes a label mid-line is rejected, as R3(b)
+  accepts. No live run uses the successor contract; wiring it into an experiment needs its own authorization.
+- **An incident during Stage 1, disclosed.** While replacing literal bullet characters in the test file with
+  escapes, the implementer's own one-off script opened the file for writing before encoding failed, and the file
+  was left empty. It was rewritten whole from the session's copy with the same content plus the fixes already
+  recorded here, and non-ASCII characters were built with `chr()`. The rewritten file was then re-verified: 44
+  tests pass, the red run and the identity and mutation checks above were all taken on that final file. Nothing
+  else was affected.
+- **What was not done.** Nothing was committed, pushed, merged or opened. No model, token-count or inference call
+  was made. No Python 3.10 or 3.11 run locally. Both changed Python files parse under the 3.10 grammar
+  (`ast.parse(..., feature_version=(3, 10))`), and CI is the confirmation.
+
+AUTH-020 is exercised in Stage 1 only, locally. The pull request, the CI results and the merge are separate acts that
+follow the operator's explicit approval; the merge and the closure record are the operator's.
