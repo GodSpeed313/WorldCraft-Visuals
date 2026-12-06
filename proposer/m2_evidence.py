@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -44,7 +45,11 @@ class SecretDetected(EvidenceError):
 
 
 class ReservationExists(EvidenceError):
-    """The milestone-wide reservation (or another M2 attempt artifact) already exists."""
+    """The milestone-wide reservation (or another attempt artifact of this milestone) already exists."""
+
+
+class ForeignMilestoneArtifacts(EvidenceError):
+    """The evidence root holds attempt artifacts of a different milestone. Nothing was written."""
 
 
 def sha256_hex(data: bytes) -> str:
@@ -122,15 +127,24 @@ def verify_root(configured_root: str, repo_root) -> Path:
 
 # --- write-once store ---------------------------------------------------------
 
+_MILESTONE_PREFIX = re.compile(r"^M[0-9]+_")
+
+
 class EvidenceStore:
-    def __init__(self, root: Path, api_key: Optional[str]):
+    """Write-once store for ONE milestone. The defaults are IMP-001 M2; another milestone passes its own prefix and label."""
+
+    def __init__(self, root: Path, api_key: Optional[str], *, file_prefix: str = ARTIFACT_PREFIX, milestone: str = "IMP-001 M2"):
         self.root = Path(root)
         self._api_key = api_key
+        self.file_prefix = file_prefix
+        self.milestone = milestone
+        self.reservation_name = f"{file_prefix}RESERVATION.json"
+        self.non_attempt_prefix = f"{file_prefix}DRYRUN_"
 
     def path_of(self, name: str) -> Path:
         # Explicit on every platform: os.path.basename treats a backslash as a separator only on Windows.
-        if "/" in name or "\\" in name or os.path.basename(name) != name or not name.startswith(ARTIFACT_PREFIX):
-            raise EvidenceError(f"evidence file name {name!r} must be a bare name starting with {ARTIFACT_PREFIX!r}")
+        if "/" in name or "\\" in name or os.path.basename(name) != name or not name.startswith(self.file_prefix):
+            raise EvidenceError(f"evidence file name {name!r} must be a bare name starting with {self.file_prefix!r}")
         return self.root / name
 
     def write_once(self, name: str, data: bytes) -> str:
@@ -163,18 +177,40 @@ class EvidenceStore:
     # --- milestone-wide reservation (A6) ---
 
     def attempt_artifacts(self) -> list:
-        """Names of every M2 artifact that proves an attempt was at least begun."""
+        """Names of every artifact of THIS milestone that proves an attempt was at least begun."""
         names = []
         for entry in os.listdir(self.root):
-            if entry.startswith(ARTIFACT_PREFIX) and not entry.startswith(NON_ATTEMPT_PREFIX):
+            if entry.startswith(self.file_prefix) and not entry.startswith(self.non_attempt_prefix):
                 names.append(entry)
         return sorted(names)
 
+    def foreign_artifacts(self) -> list:
+        """Names of attempt artifacts that belong to a DIFFERENT milestone (another M<n>_ prefix). Dry-run reports are not attempts.
+
+        The IMP-001 M2 store never applies this guard: M2 behaves exactly as it did before AUTH-021 (R2), whatever else a root holds.
+        """
+        if self.file_prefix == ARTIFACT_PREFIX:
+            return []
+        names = []
+        for entry in os.listdir(self.root):
+            if _MILESTONE_PREFIX.match(entry) and not entry.startswith(self.file_prefix) and "_DRYRUN_" not in entry:
+                names.append(entry)
+        return sorted(names)
+
+    def assert_no_foreign_artifacts(self) -> None:
+        found = self.foreign_artifacts()
+        if found:
+            raise ForeignMilestoneArtifacts(
+                f"{self.milestone} refuses this evidence root: it holds attempt artifact(s) of another milestone "
+                f"({', '.join(found[:5])}). Nothing was written."
+            )
+
     def assert_milestone_open(self) -> None:
+        self.assert_no_foreign_artifacts()
         found = self.attempt_artifacts()
         if found:
             raise ReservationExists(
-                "IMP-001 M2 is blocked: attempt artifact(s) already exist in the evidence root "
+                f"{self.milestone} is blocked: attempt artifact(s) already exist in the evidence root "
                 f"({', '.join(found[:5])}). Recovery or release needs separate operator authorization."
             )
 
@@ -184,9 +220,9 @@ class EvidenceStore:
         reservation_id = uuid.uuid4().hex
         record = dict(payload, reservation_id=reservation_id)
         try:
-            digest, _ = self.write_json_once(RESERVATION_NAME, record)
+            digest, _ = self.write_json_once(self.reservation_name, record)
         except EvidenceError as exc:
-            if self.path_of(RESERVATION_NAME).exists():
+            if self.path_of(self.reservation_name).exists():
                 raise ReservationExists(f"reservation already exists or is partial: {exc}") from None
             raise
         return reservation_id, digest
@@ -195,6 +231,7 @@ class EvidenceStore:
 __all__ = [
     "EvidenceError",
     "EvidenceStore",
+    "ForeignMilestoneArtifacts",
     "RESERVATION_NAME",
     "ReservationExists",
     "RootRejected",
