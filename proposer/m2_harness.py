@@ -4,6 +4,10 @@ IMP-001 M2 harness: dry-run and the single guarded attempt. Standard library onl
     python -m proposer.m2_harness dry-run
     python -m proposer.m2_harness run --authorization-ref "<operator act reference>"
 
+`--milestone {m2,m3}` selects a COMMITTED configuration and is an option of each subcommand, after the
+subcommand name: `dry-run --milestone m3`, `run --authorization-ref X --milestone m3`. The default is m2.
+m3 is execution-locked and stops on the lock. No option can set or override anything inside a configuration.
+
 Constructing this file authorizes NEITHER command. `dry-run` makes one live token-count
 request and `run` makes a paid generation request; each needs its own operator authorization.
 There is no flag for the evidence root, no way to release or reset a reservation, and no
@@ -34,13 +38,13 @@ from typing import Callable, Optional
 
 from fusion_synthesis.loader import read_json
 from fusion_synthesis.schema import parse_character
-from proposer.m2_config import (API_KEY_ENV_VAR, COMMITTED_CONFIG, HARNESS_VERSION, M2Config,
-                                RETRY_POLICY_DECLARATION)
-from proposer.m2_evidence import EvidenceError, EvidenceStore, RESERVATION_NAME, sha256_hex, verify_root
+from proposer.m2_config import (API_KEY_ENV_VAR, COMMITTED_CONFIG, COMMITTED_CONFIGS, HARNESS_VERSION, M2Config,
+                                RETRY_POLICY_DECLARATION, roots_overlap)
+from proposer.m2_evidence import EvidenceError, EvidenceStore, sha256_hex, verify_root
 from proposer.m2_provider import (COMPLETE, CountTokensStop, count_input_tokens, default_connection_factory,
                                   message_text, send_generation, utc_now)
 from proposer.m2_request import SpendGuardError, build_request, cost_report, enforce_spend_guard
-from proposer.m2_validate import VALID, assess_reproducibility, validate_output
+from proposer.m2_validate import CONTRACTS, VALID, assess_reproducibility, validate_output
 from proposer.packet import CHARACTER_DIR, REPO_ROOT, REQUIREMENTS_PATH, SCHEMA_PATH, build_packet
 
 RUN_RECORD = "M2_RUN_RECORD.json"
@@ -52,6 +56,36 @@ class HarnessStop(RuntimeError):
 
 
 # --- helpers ------------------------------------------------------------------
+
+def _assert_unlocked(cfg: M2Config) -> None:
+    """AUTH-021 R4. The FIRST action of dry_run and run: nothing else happens under a locked configuration."""
+    if cfg.execution_locked:
+        raise HarnessStop(f"{cfg.milestone_label} is execution-locked in its committed configuration; "
+                          "lifting the lock needs a reviewed code change under a separate authorization")
+
+
+def _assert_contract_known(cfg: M2Config) -> None:
+    """AUTH-021 R6. An unknown contract must never be discovered after money has been spent."""
+    if cfg.contract not in CONTRACTS:
+        raise HarnessStop(f"unknown output contract {cfg.contract!r}; expected one of {CONTRACTS}")
+
+
+def _assert_isolated(cfg: M2Config) -> None:
+    """AUTH-021 R5. The evidence root may not equal, contain or sit inside another committed milestone's root."""
+    for other in COMMITTED_CONFIGS.values():
+        if other.milestone_label != cfg.milestone_label and roots_overlap(cfg.evidence_root, other.evidence_root):
+            raise HarnessStop(f"evidence root {cfg.evidence_root!r} would overlap the {other.milestone_label} evidence root "
+                              f"{other.evidence_root!r}; milestones never share evidence")
+
+
+def _store(cfg: M2Config, root, api_key: str) -> EvidenceStore:
+    return EvidenceStore(root, api_key, file_prefix=cfg.file_prefix, milestone=cfg.milestone_label)
+
+
+def _identity(cfg: M2Config) -> dict:
+    """Keys added to M3 records. Empty for M2, so M2 records stay key-for-key what they were."""
+    return {"milestone": cfg.milestone_label, "contract": cfg.contract} if cfg.record_milestone_identity else {}
+
 
 def _stamp(now: Callable) -> str:
     return now().replace(":", "").replace(".", "")
@@ -103,20 +137,25 @@ def _file_ref(name: str, sha: str, size: int) -> dict:
 def dry_run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, connection_factory: Callable = default_connection_factory,
             repo_root=REPO_ROOT, pair: Optional[tuple] = None, git_info_fn: Callable = git_info, now: Callable = utc_now) -> dict:
     """Build the exact request, count its input tokens, report the cost bound. NEVER sends a generation request."""
+    _assert_unlocked(cfg)
+    _assert_contract_known(cfg)
     if not api_key:
         raise HarnessStop("no API key available in the environment")
+    _assert_isolated(cfg)
     pair = tuple(pair or cfg.pair)
     root = verify_root(cfg.evidence_root, repo_root)
-    store = EvidenceStore(root, api_key)
+    store = _store(cfg, root, api_key)
+    store.assert_no_foreign_artifacts()
     packet, bundle, matches = _prepare(cfg, pair, Path(repo_root))
     report = {
-        "record_type": "imp-001-m2-dry-run/1", "status": "STOPPED", "generation_request_sent": False,
+        "record_type": f"{cfg.record_type_prefix}-dry-run/1", "status": "STOPPED", "generation_request_sent": False,
         "harness_version": HARNESS_VERSION, "git": git_info_fn(repo_root), "created_utc": now(),
         "pair": list(pair), "packet_sha256": bundle.packet_sha256_recomputed, "packet_sha256_matches_expected": matches,
         "request_body_sha256": bundle.generation_sha256, "system_prompt_sha256": bundle.system_prompt_sha256,
         "request_parameters": bundle.parameters, "milestone_blocked_by_existing_artifacts": store.attempt_artifacts(),
+        **_identity(cfg),
     }
-    name = f"M2_DRYRUN_{_stamp(now)}.json"
+    name = f"{cfg.file_prefix}DRYRUN_{_stamp(now)}.json"
     try:
         count = count_input_tokens(cfg, bundle.count_bytes, api_key, connection_factory=connection_factory, now=now)
     except CountTokensStop as exc:
@@ -137,10 +176,13 @@ def dry_run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, connection_factor
 def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: str,
         connection_factory: Callable = default_connection_factory, repo_root=REPO_ROOT, pair: Optional[tuple] = None,
         git_info_fn: Callable = git_info, now: Callable = utc_now, sleep: Callable = time.sleep) -> dict:
+    _assert_unlocked(cfg)
+    _assert_contract_known(cfg)
     if not api_key:
         raise HarnessStop("no API key available in the environment")
+    _assert_isolated(cfg)
     root = verify_root(cfg.evidence_root, repo_root)
-    store = EvidenceStore(root, api_key)
+    store = _store(cfg, root, api_key)
     store.assert_milestone_open()                                   # any existing attempt artifact blocks every pair
     pair = tuple(pair or cfg.pair)
     if pair != tuple(cfg.pair):
@@ -159,31 +201,35 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
 
     # ---- point of no return: from here the milestone stays blocked whatever happens ----
     reserved_utc = now()
+    p = cfg.file_prefix
+    run_record_name, billing_name = f"{p}RUN_RECORD.json", f"{p}BILLING_ADDENDUM.json"
     reservation_id, reservation_sha = store.reserve({
-        "record_type": "imp-001-m2-reservation/1", "milestone": "IMP-001 M2", "state": "RESERVED",
+        "record_type": f"{cfg.record_type_prefix}-reservation/1", "milestone": cfg.milestone_label, "state": "RESERVED",
         "pair": list(pair), "reserved_utc": reserved_utc, "authorization_ref": authorization_ref.strip(),
         "harness_version": HARNESS_VERSION, "repo_commit_sha": git["commit"], "model_id": cfg.model, "max_tokens": cfg.max_tokens,
         "packet_sha256": bundle.packet_sha256_recomputed, "request_body_sha256": bundle.generation_sha256,
         "spend_guard": report, "retry_policy": RETRY_POLICY_DECLARATION, "max_retries": cfg.max_retries,
+        **({"contract": cfg.contract} if cfg.record_milestone_identity else {}),
     })
-    hashes = {RESERVATION_NAME: reservation_sha}
-    hashes["M2_PACKET.json"] = store.write_once("M2_PACKET.json", packet.canonical_bytes)
-    hashes["M2_REQUEST_BODY.json"] = store.write_once("M2_REQUEST_BODY.json", bundle.generation_bytes)
-    hashes["M2_TOKEN_COUNT_RESPONSE.json"] = store.write_once("M2_TOKEN_COUNT_RESPONSE.json", count["raw_response"])
+    packet_name, request_name, token_name = f"{p}PACKET.json", f"{p}REQUEST_BODY.json", f"{p}TOKEN_COUNT_RESPONSE.json"
+    hashes = {store.reservation_name: reservation_sha}
+    hashes[packet_name] = store.write_once(packet_name, packet.canonical_bytes)
+    hashes[request_name] = store.write_once(request_name, bundle.generation_bytes)
+    hashes[token_name] = store.write_once(token_name, count["raw_response"])
 
     def log_start(n: int) -> None:
-        name = f"M2_ATTEMPT_{n}_START.json"
+        name = f"{p}ATTEMPT_{n}_START.json"
         hashes[name], _ = store.write_json_once(name, {"attempt": n, "reservation_id": reservation_id, "logged_utc": now(),
                                                       "step": "about to open the connection; no request byte sent"})
 
     def log_intent(n: int, info: dict) -> None:
-        name = f"M2_ATTEMPT_{n}_SEND_INTENT.json"
+        name = f"{p}ATTEMPT_{n}_SEND_INTENT.json"
         hashes[name], _ = store.write_json_once(name, {"attempt": n, "reservation_id": reservation_id, "logged_utc": now(),
                                                       "step": "connected; the request is about to be transmitted",
                                                       "path": info["path"], "recorded_request_headers": info["recorded_request_headers"]})
 
     def log_outcome(n: int, result) -> None:
-        name = f"M2_ATTEMPT_{n}_OUTCOME.json"
+        name = f"{p}ATTEMPT_{n}_OUTCOME.json"
         hashes[name], _ = store.write_json_once(name, {
             "attempt": n, "reservation_id": reservation_id, "logged_utc": now(), "outcome": result.outcome,
             "transmission_started": result.transmission_started, "http_status": result.http_status,
@@ -196,7 +242,7 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
     final = outcome.final
     raw_sha = None
     if final.transmission_started:
-        raw_sha = hashes["M2_RESPONSE.raw"] = store.write_once("M2_RESPONSE.raw", final.raw_bytes)
+        raw_sha = hashes[f"{p}RESPONSE.raw"] = store.write_once(f"{p}RESPONSE.raw", final.raw_bytes)
 
     message = final.message or {}
     usage = message.get("usage") or {}
@@ -206,60 +252,62 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
         estimate = str((Decimal(usage["input_tokens"]) * cfg.rates.input_per_mtok
                         + Decimal(usage["output_tokens"]) * cfg.rates.output_per_mtok) / Decimal(1_000_000))
     record = {
-        "record_type": "imp-001-m2-run-record/1", "status": outcome.status,
+        "record_type": f"{cfg.record_type_prefix}-run-record/1", "status": outcome.status,
         "repo_commit_sha": git["commit"], "tracked_tree_dirty": git["tracked_tree_dirty"], "harness_version": HARNESS_VERSION,
         "request_sent_utc": final.request_sent_utc, "response_complete_utc": final.response_complete_utc,
         "pair": list(pair), "packet_sha256": bundle.packet_sha256_recomputed,
-        "packet_sha256_matches_expected": matches, "packet_bytes_file": _file_ref("M2_PACKET.json", hashes["M2_PACKET.json"], len(packet.canonical_bytes)),
+        "packet_sha256_matches_expected": matches, "packet_bytes_file": _file_ref(packet_name, hashes[packet_name], len(packet.canonical_bytes)),
         "model_id": cfg.model,
         "request_parameters": dict(bundle.parameters, system_prompt_sha256=bundle.system_prompt_sha256),
         "request_headers_recorded": final.recorded_request_headers,
         "request_body_sha256": bundle.generation_sha256,
-        "request_body_file": _file_ref("M2_REQUEST_BODY.json", hashes["M2_REQUEST_BODY.json"], len(bundle.generation_bytes)),
+        "request_body_file": _file_ref(request_name, hashes[request_name], len(bundle.generation_bytes)),
         "raw_response_sha256": raw_sha, "raw_response_size": len(final.raw_bytes) if raw_sha else None,
         "http_status": final.http_status, "provider_request_id": final.provider_request_id,
         "stop_reason": message.get("stop_reason"), "usage_input_tokens": usage.get("input_tokens"),
         "usage_output_tokens": usage.get("output_tokens"), "usage": usage or None,
         "error": {"class": final.error_class, "detail": final.error_detail} if final.error_class else None,
         "token_count": {"input_tokens": count["input_tokens"], "provider_request_id": count["provider_request_id"],
-                        "response_sha256": hashes["M2_TOKEN_COUNT_RESPONSE.json"]},
+                        "response_sha256": hashes[token_name]},
         "estimated_cost": {"label": "ESTIMATE from reported usage x recorded rates; never merged with billed cost",
                            "post_response_estimate_usd": estimate, "pre_send_upper_bound": report},
-        "billed_cost_addendum": {"status": "PENDING", "file": BILLING_ADDENDUM},
+        "billed_cost_addendum": {"status": "PENDING", "file": billing_name},
         "attempt_history": outcome.attempts, "retry_policy": RETRY_POLICY_DECLARATION,
-        "reservation": {"id": reservation_id, "sha256": reservation_sha, "file": RESERVATION_NAME},
+        "reservation": {"id": reservation_id, "sha256": reservation_sha, "file": store.reservation_name},
         "evidence_file_hashes": dict(hashes),
+        **_identity(cfg),
     }
-    record_sha, _ = store.write_json_once(RUN_RECORD, record)       # BEFORE the output text is parsed
-    store.write_json_once(BILLING_ADDENDUM, {
-        "record_type": "imp-001-m2-billing-addendum/1", "status": "PENDING", "billed_cost_usd": None,
-        "references": {"file": RUN_RECORD, "sha256": record_sha},
+    record_sha, _ = store.write_json_once(run_record_name, record)  # BEFORE the output text is parsed
+    store.write_json_once(billing_name, {
+        "record_type": f"{cfg.record_type_prefix}-billing-addendum/1", "status": "PENDING", "billed_cost_usd": None,
+        "references": {"file": run_record_name, "sha256": record_sha},
         "note": "Fill from the provider's billing record in a separate, later addendum; never merge with the estimate."})
 
     repro = assess_reproducibility(record, outcome.status)
     verdict = {
-        "record_type": "imp-001-m2-verdict/1", "run_record": {"file": RUN_RECORD, "sha256": record_sha},
+        "record_type": f"{cfg.record_type_prefix}-verdict/1", "run_record": {"file": run_record_name, "sha256": record_sha},
         "note": "Three verdicts are recorded separately and are never combined into one score.",
         "valid": {"verdict": "NOT_EVALUATED", "reason": f"no complete output (status {outcome.status})"},
         "defensible": {"status": "PENDING_OPERATOR_REVIEW"}, "creative": {"status": "PENDING_OPERATOR_REVIEW"},
         "reproducibility": repro,
+        **_identity(cfg),
     }
     if outcome.status == COMPLETE:
         card_a, card_b = _cards(pair, Path(repo_root))
         text = message_text(final.message)
-        hashes["M2_OUTPUT_TEXT.txt"] = store.write_once("M2_OUTPUT_TEXT.txt", text.encode("utf-8"))
-        result = validate_output(text, card_a, card_b, message.get("stop_reason"))
+        hashes[f"{p}OUTPUT_TEXT.txt"] = store.write_once(f"{p}OUTPUT_TEXT.txt", text.encode("utf-8"))
+        result = validate_output(text, card_a, card_b, message.get("stop_reason"), contract=cfg.contract)
         verdict["valid"] = {"verdict": result["verdict"], "outcome_type": result["outcome_type"],
                             "failed_checks": result["failed_checks"], "checks": result["checks"]}
         if result["verdict"] == VALID:
             parsed = result["parsed"]
             if result["outcome_type"] == "proposal":
                 # card first: the pair file alone, with the causal explanation and declarations kept apart
-                store.write_json_once("M2_REVIEW_CARD.json", parsed["pair_file"])
-                store.write_json_once("M2_REVIEW_DECLARATIONS.json", {k: v for k, v in parsed.items() if k != "pair_file"})
+                store.write_json_once(f"{p}REVIEW_CARD.json", parsed["pair_file"])
+                store.write_json_once(f"{p}REVIEW_DECLARATIONS.json", {k: v for k, v in parsed.items() if k != "pair_file"})
             else:
-                store.write_json_once("M2_REVIEW_NO_FUSION_REPORT.json", parsed)
-    verdict_sha, _ = store.write_json_once("M2_VERDICT.json", verdict)
+                store.write_json_once(f"{p}REVIEW_NO_FUSION_REPORT.json", parsed)
+    verdict_sha, _ = store.write_json_once(f"{p}VERDICT.json", verdict)
     return {"status": outcome.status, "valid": verdict["valid"]["verdict"], "reproducibility": repro["verdict"],
             "reservation_id": reservation_id, "run_record_sha256": record_sha, "verdict_sha256": verdict_sha,
             "evidence_root": str(root)}
@@ -270,18 +318,23 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m proposer.m2_harness",
                                      description="IMP-001 M2 harness. Each command needs its own separate operator authorization.")
+    # The only selection the CLI offers: which COMMITTED configuration to use. It cannot set any value inside one.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--milestone", choices=sorted(COMMITTED_CONFIGS), default="m2",
+                        help="which committed configuration to use (default m2); m3 is execution-locked")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("dry-run", help="count input tokens and report the cost bound; sends no generation request")
-    runner = sub.add_parser("run", help="the single paid attempt")
+    sub.add_parser("dry-run", parents=[common], help="count input tokens and report the cost bound; sends no generation request")
+    runner = sub.add_parser("run", parents=[common], help="the single paid attempt")
     runner.add_argument("--authorization-ref", required=True, help="reference to the operator act authorizing this run")
     args = parser.parse_args(argv)
+    cfg = COMMITTED_CONFIGS[args.milestone]
 
     api_key = os.environ.get(API_KEY_ENV_VAR, "")
     try:
         if args.command == "dry-run":
-            out = dry_run(api_key=api_key)
+            out = dry_run(cfg, api_key=api_key)
         else:
-            out = run(api_key=api_key, authorization_ref=args.authorization_ref)
+            out = run(cfg, api_key=api_key, authorization_ref=args.authorization_ref)
     except (HarnessStop, SpendGuardError, CountTokensStop, EvidenceError) as exc:
         print(f"STOPPED: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2

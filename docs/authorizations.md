@@ -5059,3 +5059,465 @@ stays the approved one. The operator asked that they be preserved for the eventu
 
 AUTH-020 is exercised in Stage 1 only, locally. The pull request, the CI results and the merge are separate acts that
 follow the operator's explicit approval; the merge and the closure record are the operator's.
+
+---
+
+### AUTH-020 closure
+
+**Status: AUTH-020 SPENT AND CLOSED.** Merged as `9d97dbe` (PR #27, merge commit, 2026-12-03 05:29:51 UTC, per GitHub).
+**PR:** head `e207cf626720ae5384d21ea0b804ca5de9fbce94`; PR CI run 47041534557 concluded `success` on Python 3.10, 3.11 and 3.12 (per GitHub, read 2026-12-05).
+**Suite:** the implementer ran the full suite on `main` at `9d97dbe`: 684 tests OK; the `main` CI run on `9d97dbe` concluded `success` on Python 3.10, 3.11 and 3.12 (run 47042998875, per GitHub, read 2026-12-05).
+**Recorded:** 2026-12-05 23:05:06 -0500 (machine clock).
+
+AUTH-020 has been exercised in full and holds no remaining authority. This record authorizes nothing further. It supersedes the entry's earlier "NOT MERGED" status line without editing that line.
+
+---
+
+## AUTH-021
+
+```
+Authorizes:        Milestone-aware integration of the IMP-001 proposer harness. Adds an explicit
+                   milestone identity (label, evidence-file prefix, record-type prefix, output
+                   contract) to the harness configuration, and one new committed configuration
+                   for IMP-001 M3: its own evidence root, the pair Pell Dunmore x Tamsin Vey, a
+                   pinned packet hash, and the successor contract "imp-001-text-v2". The new
+                   configuration ships with an execution lock, so it cannot make any provider
+                   call. Adds explicit CLI selection among committed configurations only. M2's
+                   configuration, behavior, record formats and reservation protection are
+                   unchanged. Also records the AUTH-020 closure and this entry.
+Target scope:      proposer/m2_config.py      (milestone identity fields with M2-preserving defaults;
+                                               COMMITTED_M3_CONFIG; execution lock; docstring)
+                   proposer/m2_harness.py     (milestone-driven file names and record types;
+                                               contract pass-through; lock, contract and isolation
+                                               guards; CLI selection among committed configs only)
+                   proposer/m2_evidence.py    (milestone-driven reservation/artifact prefixes and
+                                               milestone label; foreign-artifact guard)
+                   proposer/tests/test_m3_milestone.py  (new; synthetic data, temporary roots,
+                                               mocked provider only)
+                   docs/authorizations.md     (AUTH-020 closure + this entry + the operator statement
+                                               + the implementation verification record, all append-only)
+Route:             operator issuance -> Stage 1, local: bounded read-only inspection, then a
+                   feature branch from `9d97dbe`, implementation, verification against the
+                   acceptance criteria, full diff and verification record presented to the
+                   operator, no commit and no push -> operator approval -> Stage 2, remote:
+                   commit, push the authorized branch, pull request, CI verification on all three
+                   Python versions. The implementer does NOT merge. The merge and the AUTH-021
+                   closure record are separate acts on the operator's approval.
+Granted by:        Kevin Brown, operator
+Granted at:        2026-12-05 22:39 America/New_York (the machine-clock reading taken when the operator's
+                   issuance message was processed, as that message instructs)
+Basis:             The M3 direction agreed 2026-12-04 between the operator, Claude and ChatGPT
+                   (ChatGPT's "M3 Direction: Response to Claude" and Claude's reply, reported in
+                   chat); the read-only repository check at `9d97dbe` recorded in the draft; the
+                   operator's eight integration requirements of 2026-12-04; the pair finding of
+                   2026-12-05 (all six development pairs keyed; existence disclosed, content not)
+                   and ChatGPT's "M3 Pair Selection Review" of the same date; the operator's
+                   decisions of 2026-12-05 (pair confirmed, lock accepted, R3 and R7 as drafted,
+                   Claude as blind primary reviewer and ChatGPT as secondary after its key
+                   exposure); the P1 record; IMP-001 M2 Retrospective Lessons 001 (SHA-256
+                   30c4c8a8…f0b), cited as research evidence only
+Status:            ISSUED — EXERCISED IN A PULL REQUEST, NOT MERGED
+```
+
+### Operator statement (verbatim)
+
+> AUTH-021 — ISSUED as drafted in AUTH-021_M3.1_Milestone_Harness_Draft_v3.md, with the P1 factual clarification below.
+>
+> Approved unsigned document SHA-256:
+> 23abc6fce045cffb5799079743c690e2c36597899220d0eed15d5659075aaefd
+>
+> Document size: 30,741 bytes.
+>
+> **Operator statement — P1(a)–(e)**
+>
+> (a) I confirm Pell Dunmore × Tamsin Vey as the M3 experimental pair.
+>
+> (b) I confirm that the private DEV-CHAR-001 evaluation key contains pairing sections for all six development pairs. M3 is a partially blinded experiment.
+>
+> (c) I confirm the following exposure record:
+>
+> - I know the authored solution.
+> - ChatGPT was accidentally exposed to the evaluation key through an upload to this ChatGPT Project and will serve as the secondary, non-blind reviewer.
+> - To the best of my knowledge, Claude AI, Claude Code and the proposer have not been exposed to the evaluation key.
+> - Claude AI will conduct the blind primary review.
+>
+> This clarification supersedes the conflicting wording in P1(c) concerning uploads to this Project.
+>
+> (d) I confirm the reference evaluation-key SHA-256:
+>
+> 810F9892A976F76DB3B2F1F2A9FB4F9D34ADB32ADC50E081A574E3731EA81DB9
+>
+> The Desktop reference copy remains under my custody and must not be edited, re-saved or re-exported.
+>
+> (e) I approve the custody, review order, verdict-freezing and reveal restrictions. The Pell × Tamsin section will be revealed to Claude AI only after both required review records are frozen and hashed.
+>
+> **Implementation approval**
+>
+> I accept R1–R8, all 17 acceptance criteria, the five-file target scope, the execution lock, all exclusions and stop conditions.
+>
+> Granted by: Kevin Brown, operator.
+>
+> Granted at: Record the current machine date and time in America/New_York.
+>
+> Verify the unsigned v3 document hash and preserve the original unsigned file unchanged.
+>
+> Proceed with AUTH-021 Stage 1 only, following Part 4 of the approved draft.
+>
+> Use controlled timestamps and other nondeterministic inputs for the M2 identity comparison so that byte-for-byte comparisons are meaningful. Use mocked credentials and connections for testing only.
+>
+> Record the AUTH-020 closure within the authorized register append.
+>
+> Return the full diff, verification record, pinned M3 packet hash and changed-file hashes for independent review.
+>
+> Do not commit, push, merge, access protected evidence, inspect the evaluation key, create the real M3 evidence directory, lift the committed execution lock or make any provider calls.
+>
+> Stage 2 requires my separate explicit approval.
+
+**What this entry is.** It authorizes offline implementation work only. It does not issue or authorize IMP-001 M3 execution. That is M3.2, which needs its own protocol and authorization. It does not amend IMP-001 M2. M2's official verdict stays INVALID, its evidence stays sealed, and its single attempt stays consumed. Nothing done under this entry reads, replays, re-scores or re-evaluates the M2 output.
+
+**Rules.**
+
+- **R1 Milestone identity.**
+  - The harness configuration gains an explicit milestone identity with four parts: milestone label, evidence-file prefix, record-type prefix and output-contract identifier. The defaults reproduce M2 exactly: `"IMP-001 M2"`, `"M2_"`, `"imp-001-m2"` and `"imp-001-m2"`.
+  - The implementer chooses the representation (added `M2Config` fields with defaults, or a small frozen identity object) after the inspection and discloses it.
+  - No module is renamed. Every existing module-level constant that existing tests import (`RESERVATION_NAME`, `ARTIFACT_PREFIX`, `NON_ATTEMPT_PREFIX`, `RUN_RECORD`, `BILLING_ADDENDUM` and any others the inspection finds) stays exported with its current M2 value.
+
+- **R2 M2 unchanged.** Under the M2 identity:
+  - every existing `COMMITTED_CONFIG` field keeps its value;
+  - for the same mocked inputs, every evidence file name, `record_type`, key set, key order and value matches the base `9d97dbe` exactly, across dry-run reports, reservation, attempt logs, run record, billing addendum, verdict and review files;
+  - M2 records gain no keys, including no `milestone` or `contract` keys;
+  - guard order, retry behavior, spend guard, reservation semantics and CLI behavior (`python -m proposer.m2_harness dry-run | run --authorization-ref X`, including the no-key message) are unchanged;
+  - `EXPECTED_PACKET_SHA256` is untouched.
+
+- **R3 M3 committed configuration.** `COMMITTED_M3_CONFIG` is defined in `proposer/m2_config.py`, which stays the single reviewed location for experimental configuration and evidence roots (A3). It sets:
+  - milestone `"IMP-001 M3"`, file prefix `"M3_"`, record-type prefix `"imp-001-m3"`, contract `"imp-001-text-v2"`;
+  - evidence root `C:\Users\User\WorldCraft-Evidence\imp-001-m3`. This is a configuration value only; the directory is not created;
+  - pair `("pell_dunmore", "tamsin_vey")`;
+  - `expected_packet_sha256`: the hash the unmodified `proposer/packet.py` produces for this pair at the baseline, computed offline, pinned and recorded in the verification record;
+  - model, `max_tokens`, thinking type, spend cap, prepaid backstop and rates equal to M2's committed values. These are placeholders that M3.2 must re-confirm. Pricing must be re-verified in M3.2 before the lock is lifted.
+
+- **R4 Execution lock.**
+  - `COMMITTED_M3_CONFIG` carries an execution lock, set.
+  - When the lock is set, `dry_run` and `run` raise `HarnessStop` as their **first** action: before the API-key check, evidence-root verification, packet build, any network connection, any token count and any evidence write. Through the CLI this exits 2 with a message naming the lock.
+  - The lock defaults to off, so M2 behavior is unchanged under R2.
+  - No flag, environment variable or argument can lift it. Lifting it requires a reviewed code change under a separate M3.2 authorization.
+
+- **R5 Milestone isolation.**
+  - Each milestone's evidence store recognizes and counts only artifacts with its own prefix.
+  - The harness refuses to run when the selected configuration's evidence root equals, contains or is contained in another committed configuration's evidence root.
+  - That comparison must give the same answer on Windows and on the Linux CI runner. The committed roots are Windows paths, which `os.path` on Linux treats as relative, so committed roots are compared as Windows paths, case-insensitively (for example with `pathlib.PureWindowsPath`), not with platform `os.path` alone.
+  - An M3 store refuses to operate in a root that holds another milestone's attempt artifacts.
+  - An existing reservation blocks only its own milestone.
+
+- **R6 Contract dispatch and identity recording.**
+  - The harness passes the configured contract to `validate_output`.
+  - The contract is checked against `m2_validate.CONTRACTS` at the start of `dry_run` and `run`, before any network activity or evidence write. An unknown contract never reaches the point after spending.
+  - Under M3, the reservation, run record, verdict and dry-run report record the milestone label and contract identifier. Under M2, nothing is added (R2).
+
+- **R7 Configuration selection.**
+  - The CLI gains one option, `--milestone {m2,m3}`, which selects among the committed configurations by name. The default is `m2`, so existing invocations behave as before.
+  - `--milestone m3` reaches `COMMITTED_M3_CONFIG` and stops on the lock (R4).
+  - No option, environment variable or argument can set or override the evidence root, pair, packet hash, contract, model, token ceiling, spend cap, rates or lock (A3). The existing rejection of `--root` and `--evidence-root` stays.
+  - Library callers keep passing `cfg` as they do today.
+
+- **R8 Mechanical labels only.** A VALID result under any contract means mechanical validity only. Nothing in code, tests, messages or the PR describes it as defensibility, emergence, creativity or correctness.
+
+**Limits and disclosures (part of this authorization).**
+
+- After this entry merges, M3 still cannot execute. Three things stop it independently: the lock (R4), the evidence root not existing, and the absence of an M3.2 authorization.
+- The pinned M3 packet hash fixes the generation input. Any later change to the pair, packet, REQ-001 text or system prompt invalidates the pin and needs reviewed approval.
+- The successor contract's known limits, recorded in AUTH-020, carry over unchanged. `failed test(s)` is only checked for being non-empty. Property ids are checked for existence, not relevance. Distinctness is exact text after normalization. Trailing text is not detected.
+- **Carried forward to the M3.2 protocol.** These are recorded here so they are not lost. This entry does not adopt them.
+  - **Research question.** Can WorldCraft independently generate a defensible, genuinely emergent fusion without access to an existing authored solution, and how does its result compare with that solution after independent evaluation? Matching the authored design is not scored as better than producing a different defensible fusion.
+  - **Outcome classes:**
+    - defensible and resembling the design (independent convergence);
+    - defensible and different (independent exploration);
+    - mechanically valid but creatively unsuccessful;
+    - mechanically valid, justified no-fusion;
+    - mechanically invalid.
+  - **Review order.**
+    1. Claude performs the **blind primary review** first. It is recorded, signed, dated and SHA-256 hashed.
+    2. ChatGPT then performs the **secondary review** without seeing Claude's record. It is labeled as made by a reviewer exposed to the authored solution, and it is recorded and hashed.
+    3. Only then does the operator reveal the key's Pell × Tamsin section to Claude, for a separate final comparison record. That comparison changes no earlier verdict.
+    4. Where the two reviews disagree, the blind primary review is the record of the experiment's independent judgment. The secondary review's disagreement is preserved, not resolved by averaging.
+  - **Keeping Claude blind until the reveal.** Claude does not search past conversations or Project documents for DEV-CHAR-001 key content. The operator does not upload the `m2-review-pack` or the key to any Claude chat or to this Project.
+  - **Operator's role.** The operator authorizes and holds custody. He does not steer the prompt, influence the initial reviews or choose among attempts (there is one attempt).
+  - **Invented Bridge.** If the Invented Bridge / Test 4 question becomes relevant, the affected semantic judgment stays unresolved until an explicit ruling is recorded. That ruling may not use the evaluation key as its basis.
+
+**Network.** No proposer, model-provider, token-count or inference API calls. Network access is permitted only for these GitHub operations:
+- `git fetch` and read-only repository metadata to establish the baseline and verify the AUTH-020 closure values;
+- branch publication and PR creation, after explicit operator approval of Stage 1;
+- CI status verification.
+
+**Stages.**
+- **Stage 1, local:** bounded read-only inspection, implementation, full regression suite, M2 identity comparison, mutation checks and protected-file verification. The full diff and the verification record go to the operator. Nothing is committed or pushed.
+- **Stage 2, remote:** after explicit operator approval, commit the approved diff and verification record, push the authorized branch, open the PR and verify CI on Python 3.10, 3.11 and 3.12. Report the PR URL, head SHA and CI results, then stop without merging. The PR URL, head SHA and CI results are reported to the operator, not committed back.
+
+**Acceptance criteria.**
+
+Test data rules:
+- Tests use synthetic data, temporary evidence roots and the existing mock-connection approach.
+- They may read the dev cards in `dev_data/prop001/characters/` and use the `m2_support` helpers. The helpers are read, never edited.
+- No test touches `C:\Users\User\WorldCraft-Evidence\` or any private file.
+
+1. The full discovery suite (`python -m unittest discover -p "test_*.py"`) passes. The baseline count is re-established at `9d97dbe`, and every existing test passes unedited.
+2. `test_engine` passes.
+3. **M2 identity (R2).** The same mocked scenarios run through the base module set (loaded from a throwaway copy of `9d97dbe`) and through the new module set. Every written file and returned dict is compared byte for byte, with zero differences. Scenarios:
+   - dry-run complete; dry-run count stop;
+   - spend-guard stop;
+   - complete VALID proposal; complete VALID no-fusion; complete INVALID;
+   - refusal; truncation;
+   - transport failure before send; ambiguous transmission;
+   - milestone already reserved;
+   - CLI with no key.
+4. `COMMITTED_CONFIG` existing field values equal the base, field for field. Every R1-listed module constant keeps its base value.
+5. **M3 values (R3).** `COMMITTED_M3_CONFIG` has the stated values. Its packet hash equals the value recomputed by `proposer/packet.py` for Pell × Tamsin.
+6. **Lock (R4).** With the M3 config as committed, `dry_run` and `run` each raise `HarnessStop`, both with and without an API key present. The mock connection factory records zero connection attempts, and zero files are written to the temporary root.
+7. **Contract dispatch (R6).** Lift the lock *in test only*, via `dataclasses.replace` on a temporary-root copy. A mocked complete run on M3 is then validated under `imp-001-text-v2`. To prove it, use a synthetic multiline-field output that is VALID under v2 and INVALID under legacy. The reservation, run record, verdict and dry-run report carry `"IMP-001 M3"` and `"imp-001-text-v2"`. Every file is `M3_`-prefixed and every record type is `imp-001-m3-*`.
+8. **Malformed successor output.** Under the M3 test configuration, malformed synthetic output yields INVALID with failed checks recorded. Cover at least: a missing section, a bad levels line, an unknown property id, and a truncated stop reason. No review files are written in those cases.
+9. **Unknown contract.** A configuration naming an unknown contract stops at the start of `dry_run` and `run`, with zero connection attempts and zero files written.
+10. **Isolation in both directions (R5)**, with temporary roots:
+    - an M2 reservation in root A does not block M3 in root B;
+    - an M3 reservation in root B does not block M2 in root A;
+    - overlapping or equal roots are refused;
+    - an M3 store in a root holding `M2_` attempt artifacts is refused.
+11. **Selection (R7).**
+    - The default CLI path resolves to `COMMITTED_CONFIG`.
+    - `--milestone m3` resolves to `COMMITTED_M3_CONFIG` and exits 2 on the lock.
+    - An unknown `--milestone` value is rejected by the parser.
+    - No CLI option or environment variable changes the root, pair, packet hash, contract, model, tokens, cap, rates or lock.
+12. **Mutation checks.** Each of these mutations, applied in a throwaway copy, is caught by at least one test:
+    - drop the contract pass-through;
+    - hardcode the legacy contract;
+    - disable the lock;
+    - move the lock check after the API-key check;
+    - move the lock check after the token count;
+    - collapse the M3 prefix to `M2_`;
+    - add a `contract` key to M2 records;
+    - remove the root-overlap guard;
+    - make the overlap guard use platform `os.path` only;
+    - remove the foreign-artifact guard;
+    - accept an unknown contract;
+    - change an M2 record type;
+    - let a CLI option override the evidence root;
+    - change the `--milestone` default.
+13. **Protected files.** The diff against `9d97dbe` changes only target-scope files. These are explicitly unchanged:
+    - `proposer/m2_validate.py`, `m2_request.py`, `m2_provider.py`, `packet.py`;
+    - `proposer/inputs/`, `dev_data/`, `docs/imp_001_m2_measurement_protocol.md`;
+    - every existing test file and `m2_support.py`;
+    - `fusion_synthesis/`, `fusion_engine/`, `fusion_viewer/`, `server.py`, `dashboard.html`.
+14. **No network or provider activity** beyond the listed GitHub operations, stated in the verification record.
+15. CI succeeds on Python 3.10, 3.11 and 3.12 (Stage 2).
+16. **Cross-platform root comparison.** The R5 overlap tests pass on the Linux CI runner using the committed Windows-path roots and synthetic Windows-path variants (case differences, trailing separators, a nested subfolder).
+17. The existing forbidden-token scan in `test_m2_evidence.py` still passes. No new file-deletion or rename calls are introduced in the scanned modules.
+
+**Stop conditions.** Stop and report if any of these happens:
+- the inspection shows a change is needed outside the target scope;
+- any M2 output, record, constant or behavior would differ from the base;
+- an existing test would need editing;
+- the M3 packet hash cannot be pinned from the unmodified `packet.py`;
+- the packet, REQ-001 text, system prompt or `m2_validate.py` would change;
+- a test would need an evidence or private file, or the evaluation key;
+- the lock cannot be placed ahead of every other action in `dry_run` and `run`;
+- the overlap comparison cannot be made platform-independent within the target scope;
+- any provider or token-count call becomes necessary;
+- any network activity beyond the listed GitHub operations;
+- a commit, push or PR would be needed before operator approval of Stage 1;
+- the content to push differs from the approved diff.
+
+### This authorization does NOT authorize
+
+- Lifting the M3 execution lock, or any M3 dry run, token count, paid attempt or other provider call.
+- Creating `C:\Users\User\WorldCraft-Evidence\imp-001-m3` or any other evidence directory.
+- Drafting or committing the M3.2 protocol, the review procedure or the Invented Bridge / Test 4 clause.
+- Re-verifying or changing rates, model, token ceiling or spend cap for M3.
+- Opening, reading, quoting, summarizing or searching for the DEV-CHAR-001 evaluation key, or generating, suggesting or recording any fusion mechanism for any pair.
+- Any read, copy, replay or evaluation of M2 evidence. Any replacement or diagnostic M2 verdict.
+- Any change to `m2_validate.py`, the contracts, `m2_request.py`, `m2_provider.py`, `packet.py`, REQ-001, `SYSTEM_PROMPT`, `EXPECTED_PACKET_SHA256`, dev data or existing tests.
+- Structured output (Option C), the Invented Bridge spec clarification, or any governance ruling.
+- Touching the untracked scratch notes or `.letta/`.
+- Merging the pull request.
+
+**Obligations.**
+- This PR appends the AUTH-020 closure (Part 3).
+- "AUTH-021 SPENT AND CLOSED" is appended, append-only, in the next authorized PR that touches `docs/authorizations.md`.
+
+Per the register's standing rule, this entry authorizes only what it names. It does not amend, broaden or reinterpret any other entry or document.
+
+### Implementation and verification record (Stage 1, local; written before any commit)
+
+Recorded 2026-12-05 23:05:06 -0500 (machine clock). This is the Stage 1 record, as corrected after the operator's conditional acceptance
+(see "Operator-approved Stage 1 amendments" below). The PR URL, the head SHA and the CI results exist only after Stage 2; they
+are reported to the operator in chat and are not committed back to the branch, so the head SHA stays the approved one.
+
+- **Unsigned draft.** The approved v3 draft was verified before work began: `AUTH-021_M3.1_Milestone_Harness_Draft_v3.md`,
+  30,741 bytes, SHA-256 `23abc6fce045cffb5799079743c690e2c36597899220d0eed15d5659075aaefd`, equal to the operator's value. It
+  was read, not modified, and still sits unchanged in the Downloads folder. The entry text above is that draft's Part 2, copied
+  with the operator statement, the issuance time and (by the operator's amendment 3) the status line filled in.
+- **Branch and state.** Local branch `auth-021-m3-milestone`, created from `9d97dbe` before any implementation. `main` is
+  untouched and still at `9d97dbe`. At the time of this record nothing is committed, pushed or opened. Files changed in the
+  working tree, which are exactly the five files of the target scope: `proposer/m2_config.py` (+74 -4),
+  `proposer/m2_evidence.py` (+46 -9), `proposer/m2_harness.py` (+91 -38), the new `proposer/tests/test_m3_milestone.py`
+  (525 lines) and this register, append-only. No file outside the target scope was touched. No existing test was edited.
+- **Baseline.** `git fetch origin` was run; `origin/main`, local `main` and `HEAD` were all `9d97dbeda15c23f8e8c72f76d38fda7b43761957`
+  and the tracked tree was clean (the two untracked scratch notes were left alone). The register had no AUTH-021 entry. The
+  full suite on `main` at `9d97dbe` is 684 tests OK (Python 3.12.10, the only runtime on the implementer's machine).
+
+#### Operator-approved Stage 1 amendments
+
+The operator accepted Stage 1 conditionally and approved three amendments within the existing AUTH-021 authorization and its
+five-file target scope. Each is recorded here, together with the mechanism by which it was verified.
+
+1. **Foreign-artifact guard restricted to non-M2 configurations.** The first Stage 1 version applied the guard to every store,
+   so an M2 store refused a root holding `M3_` attempt artifacts. That was a change to historical M2 behavior that R5 does not
+   authorize. `EvidenceStore.foreign_artifacts()` now returns an empty list for the M2 store (prefix `M2_`), so M2's
+   `assert_milestone_open()`, `reserve()` and `dry_run()` behave as they did at `9d97dbe` in every root. M3 still rejects attempt
+   artifacts of any other milestone, and the root-overlap guard is unchanged by this amendment. Verified by: two new M2
+   regression tests (store level and a full run in a root holding `M3_` files); a new test that M3 rejects `M2_` and `M4_`
+   artifacts of every attempt kind; three new identity scenarios with `M3_` files present (below); and mutation 15 (below).
+2. **Parent-directory components (`..`) in the root-overlap guard.** `PureWindowsPath` does not resolve `..`, so
+   `<M3 root>\..\imp-001-m2` is the M2 root once resolved but compared as a path under the M3 root. **Selected approach: compare
+   each root both as written and with `..` lexically resolved by `ntpath.normpath`, and treat a pair as overlapping if any
+   combination overlaps.** It is fail-closed, since it can only refuse more than the as-written comparison, and it is
+   platform-independent, since both `PureWindowsPath` and `ntpath` are pure string functions that do not consult the host's
+   `os.path`. Lexical resolution is the reading that `verify_root` later applies (it requires `realpath` to equal `abspath`, which
+   resolves `..` lexically), so a root that passes verification is the root the guard compared. Rejecting every `..` was the
+   alternative; it was not chosen because it would refuse harmless M2 roots that the baseline accepts. Committed root values were
+   not changed. Verified by: new tests for `..` through `roots_overlap` and through `dry_run` and `run` (case, nesting, forward
+   slashes, a trailing separator, climbing above both roots, and genuinely separate roots that contain `..`); a test that
+   re-runs the comparison with `os.path` replaced by `posixpath` and gets the same answers (simulating the Linux runner); a source
+   test that none of the comparison functions mention `os.path`; and mutation 16 (below).
+3. **Status line.** The entry's Status is `ISSUED — EXERCISED IN A PULL REQUEST, NOT MERGED`, following the AUTH-020 precedent. The
+   v3 draft carried `ISSUED — NOT YET EXERCISED   [on signature]`. This is an operator-approved adjustment to this entry's own
+   appended text. It does not authorize opening the pull request during Stage 1, and none has been opened.
+
+The operator also accepted these Stage 1 disclosures as reported: `--milestone` is a per-subcommand option; the first red run was weak
+because it stopped at an import error; Linux confirmation of acceptance criterion 16 is deferred to Stage 2 CI; and the milestone
+identity representation and the committed M3 configuration stand as implemented.
+
+- **Supported invocation syntax.** `--milestone {m2,m3}` is an option of each subcommand, written after the subcommand name:
+  `python -m proposer.m2_harness dry-run --milestone m3` and `python -m proposer.m2_harness run --authorization-ref X --milestone m3`.
+  The default is `m2`. `--milestone m3 dry-run` (before the subcommand) is rejected by the parser. The syntax is in the module docstring
+  and pinned by a test.
+
+#### Verification (repeated on the final working tree)
+
+- **Tests (criteria 1, 2).** Full discovery (`unittest discover -p "test_*.py"`) is **732 tests OK** (684 existing + 48 new) on Python
+  3.12.10. The core `test_engine` run is **46 OK**. The new tests alone: 48 OK. No existing test was edited. The 3.10 and 3.11 results
+  are CI's and arrive in Stage 2. The full run was repeated with this register already appended.
+- **Red before green.** The test file was first written before any implementation and failed at import (`ImportError: cannot import
+  name 'COMMITTED_CONFIGS'`), which is one error that stops every test in the file. That run shows only that the new names did not exist.
+  The evidence that the tests can fail is the mutation set below.
+- **M2 identity (criterion 3, including the new scenarios).** The base module set came from a throwaway `git archive 9d97dbe` copy
+  outside the repository, never from the working tree. Both module sets ran the same mocked scenarios with a counter clock, a counter
+  `uuid4`, fake git information, no sleeping and scripted fake connections, and every file written and every value returned or raised was
+  compared byte for byte: **18 scenarios, 184 files compared, 0 differences**. The original 15 are: dry-run complete; dry-run count stop;
+  spend-guard stop; valid proposal; valid no-fusion; invalid; refusal stop reason; truncation (`max_tokens`); transport failure before send
+  (three connect failures); ambiguous transmission; milestone already reserved (second run refused); HTTP 529; dry run after a reservation;
+  CLI with no key (both commands); CLI argparse rejections. The three new ones seed the evidence root with `M3_RESERVATION.json`,
+  `M3_RUN_RECORD.json`, `M3_ATTEMPT_1_START.json` and an `M3_DRYRUN_` report first: an M2 dry run; an M2 complete run; and an M2 run followed
+  by a second run that is refused. The comparison scripts are in the session scratchpad and are not committed.
+- **Identity negative controls.** Control 1, a copy altered to add a `contract` key to M2 records: **52 differences**. Control 2, a copy
+  with the symmetric foreign-artifact guard restored: **3 differing scenarios** (the three `M3_`-files scenarios; the other 15 stay
+  identical). So the comparison can fail, and it detects the very regression that amendment 1 removes.
+- **M2 pinned (criterion 4).** `test_m3_milestone.py` pins every `COMMITTED_CONFIG` field value, the M2 identity defaults
+  (`"IMP-001 M2"`, `"M2_"`, `"imp-001-m2"`, `"imp-001-m2"`, lock off, no identity keys), `HARNESS_VERSION`, and the module constants
+  `RESERVATION_NAME`, `ARTIFACT_PREFIX`, `NON_ATTEMPT_PREFIX`, `RUN_RECORD` and `BILLING_ADDENDUM`.
+- **M3 values and the pinned packet hash (criterion 5).** `COMMITTED_M3_CONFIG`: milestone `IMP-001 M3`, prefix `M3_`, record-type
+  prefix `imp-001-m3`, contract `imp-001-text-v2`, root `C:\Users\User\WorldCraft-Evidence\imp-001-m3` (a configuration value only; the
+  directory was not created), pair `("pell_dunmore", "tamsin_vey")`, lock set. The model, `max_tokens`, thinking type, spend cap,
+  backstop and rates equal M2's committed values and are placeholders that M3.2 must re-confirm, with pricing re-verified before
+  the lock is lifted. **Pinned packet SHA-256: `d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d`** (47,152 canonical
+  bytes), computed offline from the unmodified `proposer/packet.py` at `9d97dbe`. As a control, the same call for Ilse Marrow x Sable
+  Quillon returned the committed M2 value `de29933e...b060`. Only the hash was recorded; no packet content was printed or summarized,
+  and no fusion idea for the pair was generated or noted.
+- **Lock (criteria 6 and the operator's repeat item 10).** With the lock set, `dry_run` and `run` raise `HarnessStop` naming the lock,
+  with and without an API key, before the key check, the contract check, the isolation check, the root check, the packet build, any
+  connection and any evidence write; the scripted connection factory recorded zero connection attempts and the temporary root stayed
+  empty. The committed M3 configuration itself, called directly, stops the same way. **Confirmed again at the command line on the final
+  tree:** `dry-run --milestone m3` and `run --authorization-ref X --milestone m3` each exit 2 with the lock message, both with no key and
+  with a placeholder key (which was never used for a request, since the stop precedes any connection). The committed M3 configuration
+  reads `execution_locked == True`. No option, environment variable or function parameter can clear it.
+- **Contract dispatch and malformed output (criteria 7, 8, 9).** With the lock lifted in a test only, by `dataclasses.replace` on a
+  temporary-root copy, a mocked complete M3 run validates a synthetic multi-line no-fusion report as VALID under `imp-001-text-v2`; the
+  same text is INVALID under the legacy contract. Every file is `M3_`-prefixed, every record type is `imp-001-m3-*`, and the
+  reservation, run record, verdict and dry-run report carry `IMP-001 M3` and `imp-001-text-v2`. Malformed synthetic output (missing
+  section, bad levels line, unknown property id, truncated stop reason) is INVALID with failed checks recorded and no review files
+  written. An unknown contract stops both functions with zero connections and zero files.
+- **Isolation (criteria 10, 16).** An M2 reservation does not block M3 in its own root, and the reverse. Overlapping or equal roots are
+  refused (case variants, trailing separator, forward slashes, nested folder, parent folders, and now `..` paths that resolve into the
+  other milestone's root), as is an M3 store in a root holding `M2_` attempt artifacts. Committed roots are compared as Windows paths,
+  case-insensitively, so the answer does not depend on the platform. Locally these ran on Windows only, with the `posixpath` simulation
+  described under amendment 2; the Linux CI runner is the confirmation.
+- **Selection (criterion 11).** The default resolves to `COMMITTED_CONFIG`; `--milestone m3` resolves to `COMMITTED_M3_CONFIG`; an unknown
+  value is rejected by the parser; no CLI option or environment variable reaches the root, pair, packet hash, contract, model, tokens,
+  cap, rates or lock (the module has exactly one `os.environ` read, for the API key).
+- **Mutation checks (criterion 12, plus the two new ones).** **Sixteen mutations** were applied in turn, each in a fresh throwaway copy
+  outside the repository by an exact-match edit that must apply the stated number of times, and **all 16 were caught** by named tests
+  in a run of the same 109 tests as the **unmutated control, which passed all 109**. The runner counts a mutation as caught only if the
+  same number of tests ran as in the control and no failure is a load or import failure. Mutation, and a test that caught it:
+  1 contract pass-through dropped (`test_a_complete_m3_run_is_validated_under_v2_and_recorded_as_m3`); 2 legacy contract hardcoded (same);
+  3 lock disabled (`test_dry_run_and_run_stop_on_the_lock_with_or_without_a_key_and_touch_nothing` and 3 others); 4 lock check after the
+  API-key check (`test_milestone_m3_exits_2_on_the_lock_even_without_a_key` and 1 other); 5 lock check after the token count
+  (`test_a_locked_stop_precedes_the_token_count` and 3 others); 6 M3 prefix collapsed to `M2_` (8 tests, e.g. `test_a_missing_section`);
+  7 a `contract` key added to M2 records (`test_m2_records_gain_no_keys` and 3 others); 8 root-overlap guard removed
+  (`test_the_harness_refuses_a_root_that_overlaps_another_committed_root` and 1 other); 9 overlap guard made POSIX-path-only, standing in
+  for platform `os.path` only (`test_overlap_cases` and 3 others); 10 foreign-artifact guard removed
+  (`test_an_m3_store_refuses_a_root_holding_m2_attempt_artifacts` and 2 others); 11 unknown contract accepted
+  (`test_an_unknown_contract_stops_before_any_connection_or_write`); 12 an M2 record type changed (`test_m2_records_gain_no_keys` and 1
+  other); 13 a CLI option allowed to override the evidence root (`test_no_option_or_environment_variable_reaches_the_configuration` and 1
+  other); 14 the `--milestone` default changed (`test_the_default_resolves_to_the_m2_configuration` and 2 others); **15 the symmetric
+  foreign-artifact guard re-enabled for M2** (`test_m2_behaves_as_at_the_baseline_in_a_root_holding_m3_attempt_artifacts` and
+  `test_m2_run_proceeds_in_a_root_holding_m3_attempt_artifacts`); **16 the parent-directory protection disabled**
+  (`test_parent_components_cannot_bypass_the_comparison` and 2 others). **A first run of the original mutation check was vacuous and
+  was discarded:** the runner used `python -I`, which removed the working directory from the import path, so every mutation "failed" with an
+  import error. The runner was fixed and the control added before any result was taken, and the vacuity guard above was added for this pass.
+- **Protected files (criterion 13).** A diff against `9d97dbe` of `proposer/m2_validate.py`, `m2_request.py`, `m2_provider.py`, `packet.py`,
+  `proposer/inputs/`, `dev_data/`, `docs/imp_001_m2_measurement_protocol.md`, `fusion_synthesis/`, `fusion_engine/`, `fusion_viewer/`,
+  `server.py` and `dashboard.html` is empty, and no existing test file or `m2_support.py` differs.
+- **Register prefix.** This register's bytes before the AUTH-020 closure are byte-identical to `docs/authorizations.md` at `9d97dbe`
+  (376,964 bytes), checked on the final file; the file is LF, with no CR, and ends with a newline.
+- **No provider or network activity (criterion 14).** The only network activity was `git fetch origin` and read-only GitHub metadata
+  (PR #27's merge time and head, and the two CI runs cited in the AUTH-020 closure). No Anthropic, token-count or inference endpoint was
+  contacted, `ANTHROPIC_API_KEY` was not set to a real key or used for a request, and every test blocks real sockets. Nothing under
+  `C:\Users\User\WorldCraft-Evidence\` or `C:\Users\User\Desktop\m2-review-pack\` was created, read or listed, the DEV-CHAR-001 evaluation
+  key was not opened, and no M2 evidence was read, copied or replayed.
+- **Forbidden-token scan (criterion 17).** The existing scan in `test_m2_evidence.py` passes unedited, and the new tests repeat it over the
+  six scanned modules. The scanned modules contain no `rmtree`, `.unlink(`, `os.remove`, `os.rename`, `shutil.move` or `os.replace`, and
+  `m2_evidence.py` still has exactly one `os.unlink(`.
+- **File hashes at this record.**
+  `proposer/m2_config.py`: 7,822 bytes, SHA-256 `0f885defb627e224fc26c694bfc046c6c387e6760c9129cfd427cd52f7cf0de6`.
+  `proposer/m2_evidence.py`: 10,072 bytes, SHA-256 `3a84152dade2e36afc647e8bd3c0661bad49e978267ae2604e286106ebbe30f4`.
+  `proposer/m2_harness.py`: 20,258 bytes, SHA-256 `05f52ba3b366ecb4c24e94d09be6f6607df8d872eeebfbbc9457241f676be7ee`.
+  `proposer/tests/test_m3_milestone.py`: 30,376 bytes, SHA-256 `41a9ef35e0502fb915260aa72c11d4da281eb9e3c0316dd350404070f5df63fd`.
+  All four are LF, ASCII only, and parse under the 3.10 grammar. The hash of this register cannot be stated inside it; it is in the
+  operator report, together with the hash of the regenerated full-diff patch.
+- **Implementation choices to review.**
+  - **R1 representation.** Six fields were added to `M2Config`, all with M2-preserving defaults: the four identity parts (`milestone_label`,
+    `file_prefix`, `record_type_prefix`, `contract`) plus `record_milestone_identity` (whether records add `milestone` and `contract` keys;
+    false for M2, which keeps M2 records key-for-key unchanged) and `execution_locked`. `EvidenceStore` takes keyword-only `file_prefix` and
+    `milestone` with M2 defaults, and derives the reservation and dry-run names from the prefix.
+  - **Guard order** in `dry_run` and `run`: lock, contract check, API-key check, isolation check, root verification. Only the first two are new
+    in front of the existing key check, and both pass for M2.
+  - **Isolation compares milestone labels.** A configuration is checked against every committed configuration with a different `milestone_label`,
+    so a test or library caller that swaps the root keeps the label and is still checked against the other milestone's committed root.
+  - `COMMITTED_CONFIGS` is a read-only mapping, and `roots_overlap` lives in `m2_config.py`, the reviewed place for roots.
+  - **M3 reservation keys.** The reservation already had a `milestone` key (now the configured label); an M3 reservation adds `contract`.
+    The run record, verdict and dry-run report add both keys for M3 only.
+  - An unknown contract raises `HarnessStop`, not the `ValueError` that `validate_output` raises, so the CLI reports it as a clean stop.
+  - The now-unused `RESERVATION_NAME` import was removed from `m2_harness.py`; the constant stays exported from `m2_evidence.py`.
+- **Limits and deviations that stand.**
+  - After this entry merges, M3 still cannot execute: the lock, the missing evidence root and the absence of an M3.2 authorization each stop it
+    independently. The M3 model, token ceiling, spend cap and rates are M2's placeholders. The successor contract's limits recorded in AUTH-020
+    carry over unchanged. A VALID result means mechanical validity only.
+  - The overlap guard resolves `..` lexically. It does not resolve symbolic links, junctions, 8.3 short names or UNC aliases; the existing
+    root verification rejects links, junctions and redirected roots, and no other alias form is handled by the guard. It is also fail-closed in
+    one corner: an M2-labeled configuration whose root is written as `<M3 root>\..\<M2 root>` is judged by the as-written form too and is
+    refused, although it resolves to the M2 root. No committed or test root is written that way.
+  - Criterion 16 is confirmed locally on Windows and by the `posixpath` simulation only; the Linux runner has not run it. No Python 3.10 or
+    3.11 run locally either. CI is the confirmation for both.
+- **What was not done.** Nothing was committed, pushed, merged or opened. No model, token-count or inference call was made. The M3 execution
+  lock was not lifted outside a test's temporary copy. The real M3 evidence directory was not created.
+
+AUTH-021 is exercised in Stage 1 only, locally; its Status line now reads as the operator directed in amendment 3. The pull request, the CI
+results and the merge are separate acts that follow the operator's explicit approval; the merge and the closure record are the operator's.

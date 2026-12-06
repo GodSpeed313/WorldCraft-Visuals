@@ -1,10 +1,10 @@
 """
-IMP-001 Milestone 2 harness configuration. Standard library only.
+IMP-001 harness configuration (Milestone 2, and the committed Milestone 3 configuration). Standard library only.
 
-This file is the ONLY place the experimental configuration and the evidence/
-reservation root are defined. The root is never taken from a command-line flag,
+This file is the ONLY place the experimental configurations and the evidence/
+reservation roots are defined. A root is never taken from a command-line flag,
 an environment variable, or any per-invocation argument; changing it needs a
-reviewed code change and PR (AUTH IMP-001 M2 Harness Construction, A3).
+reviewed code change and PR (AUTH IMP-001 M2 Harness Construction, A3; AUTH-021).
 
 Nothing here authorizes a live call. The harness refuses to transmit a
 generation request unless a separate operator authorization is supplied at run
@@ -13,8 +13,11 @@ time and every guard in m2_harness passes.
 
 from __future__ import annotations
 
+import ntpath
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import PureWindowsPath
+from types import MappingProxyType
 from typing import Optional
 
 HARNESS_VERSION = "imp-001-m2-harness/1.0.0"
@@ -72,6 +75,15 @@ class M2Config:
     read_timeout_seconds: float = 300.0
     # Header names recorded in evidence. Everything else (notably x-api-key) is never persisted.
     recorded_request_headers: tuple = ("anthropic-version", "content-type", "accept")
+    # Milestone identity (AUTH-021 R1). The defaults reproduce IMP-001 M2 exactly.
+    milestone_label: str = "IMP-001 M2"
+    file_prefix: str = "M2_"
+    record_type_prefix: str = "imp-001-m2"
+    contract: str = "imp-001-m2"
+    # Whether records add "milestone" and "contract" keys. False keeps every M2 record key-for-key unchanged.
+    record_milestone_identity: bool = False
+    # When True, dry_run and run stop before doing anything else (AUTH-021 R4). Only a reviewed code change clears it.
+    execution_locked: bool = False
 
 
 # Standard Claude Opus 5.5 rates, verified on 2026-11-15 against the provider's pricing
@@ -100,14 +112,72 @@ COMMITTED_CONFIG = M2Config(
     expected_packet_sha256=EXPECTED_PACKET_SHA256,
 )
 
+# IMP-001 M3 (AUTH-021). Pell Dunmore x Tamsin Vey; packet hash computed offline from the unmodified
+# proposer/packet.py at baseline 9d97dbe. Model, token ceiling, spend cap, backstop and rates are M2's
+# committed values carried over as PLACEHOLDERS: M3.2 must re-confirm them, and re-verify pricing,
+# before the lock is lifted. The lock is set, so this configuration cannot make any call.
+EXPECTED_M3_PACKET_SHA256 = "d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d"
+
+COMMITTED_M3_CONFIG = M2Config(
+    evidence_root=r"C:\Users\User\WorldCraft-Evidence\imp-001-m3",
+    model=COMMITTED_CONFIG.model,
+    max_tokens=COMMITTED_CONFIG.max_tokens,
+    pair=("pell_dunmore", "tamsin_vey"),
+    spend_cap_usd=COMMITTED_CONFIG.spend_cap_usd,
+    prepaid_backstop_usd=COMMITTED_CONFIG.prepaid_backstop_usd,
+    rates=COMMITTED_CONFIG.rates,
+    expected_packet_sha256=EXPECTED_M3_PACKET_SHA256,
+    milestone_label="IMP-001 M3",
+    file_prefix="M3_",
+    record_type_prefix="imp-001-m3",
+    contract="imp-001-text-v2",
+    record_milestone_identity=True,
+    execution_locked=True,
+)
+
+# The only configurations the CLI can select (AUTH-021 R7). Read-only.
+COMMITTED_CONFIGS = MappingProxyType({"m2": COMMITTED_CONFIG, "m3": COMMITTED_M3_CONFIG})
+
+
+def _windows_parts(path: str) -> list:
+    return [part.casefold() for part in PureWindowsPath(path).parts]
+
+
+def _is_prefix_either_way(pa: list, pb: list) -> bool:
+    n = min(len(pa), len(pb))
+    return pa[:n] == pb[:n]
+
+
+def roots_overlap(a: str, b: str) -> bool:
+    """True when two evidence roots are equal, or one contains the other.
+
+    Committed roots are Windows paths, which platform path functions treat as relative on the Linux CI
+    runner, so both sides are compared as Windows paths, case-insensitively, on every platform.
+
+    PureWindowsPath does not resolve ".." components, and a root such as `<m3 root>\\..\\imp-001-m2` is
+    the M2 root once resolved. Each side is therefore compared both as written and with ".." lexically
+    resolved (ntpath.normpath, which is also platform-independent); a pair overlaps if ANY combination
+    does, so the check can only refuse more, never less, than the as-written comparison. The harness's
+    root verification later requires the resolved path to be the real one, so lexical resolution is the
+    same reading that verification applies.
+    """
+    forms_a = (_windows_parts(a), _windows_parts(ntpath.normpath(a)))
+    forms_b = (_windows_parts(b), _windows_parts(ntpath.normpath(b)))
+    return any(_is_prefix_either_way(fa, fb) for fa in forms_a for fb in forms_b)
+
+
 __all__ = [
     "API_KEY_ENV_VAR",
     "COMMITTED_CONFIG",
+    "COMMITTED_CONFIGS",
+    "COMMITTED_M3_CONFIG",
     "COMMITTED_RATES",
+    "EXPECTED_M3_PACKET_SHA256",
     "EXPECTED_PACKET_SHA256",
     "HARNESS_VERSION",
     "M2Config",
     "PROVIDER_KEY_PREFIX",
     "RETRY_POLICY_DECLARATION",
     "Rates",
+    "roots_overlap",
 ]
