@@ -84,6 +84,12 @@ class M2Config:
     record_milestone_identity: bool = False
     # When True, dry_run and run stop before doing anything else (AUTH-021 R4). Only a reviewed code change clears it.
     execution_locked: bool = False
+    # When True, run (never dry_run) stops as its first action (AUTH-022). Only a reviewed code change clears it.
+    generation_locked: bool = False
+    # Pre-declared SHA-256 of the generation request body. None skips the check (M2).
+    expected_request_body_sha256: Optional[str] = None
+    # When set, run also requires factor x counted input x input rate + max_tokens x output rate <= spend cap. None skips it (M2).
+    input_token_headroom_factor: Optional[Decimal] = None
 
 
 # Standard Claude Opus 5.5 rates, verified on 2026-11-15 against the provider's pricing
@@ -112,11 +118,22 @@ COMMITTED_CONFIG = M2Config(
     expected_packet_sha256=EXPECTED_PACKET_SHA256,
 )
 
-# IMP-001 M3 (AUTH-021). Pell Dunmore x Tamsin Vey; packet hash computed offline from the unmodified
-# proposer/packet.py at baseline 9d97dbe. Model, token ceiling, spend cap, backstop and rates are M2's
-# committed values carried over as PLACEHOLDERS: M3.2 must re-confirm them, and re-verify pricing,
-# before the lock is lifted. The lock is set, so this configuration cannot make any call.
+# IMP-001 M3 (AUTH-021, AUTH-022). Pell Dunmore x Tamsin Vey; packet hash computed offline from the unmodified
+# proposer/packet.py. AUTH-021 carried the model, token ceiling, spend cap and backstop over from M2 as
+# placeholders; M3.2 confirmed those values under AUTH-022. M3 has its own rates object, re-verified on
+# 2026-12-06, and COMMITTED_RATES (M2) is unchanged. The execution lock is clear so the free dry run can run;
+# the generation lock is set, so this configuration cannot make a generation call until a reviewed
+# change under AUTH-022 Gate C clears it.
 EXPECTED_M3_PACKET_SHA256 = "d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d"
+EXPECTED_M3_REQUEST_BODY_SHA256 = "0dc07145c4cbd2cac85c675a4c10d0227d91e5ff1a6d05be851e9fa11c68e22f"
+
+M3_RATES = Rates(
+    input_per_mtok=Decimal("4.00"),
+    output_per_mtok=Decimal("20.00"),
+    source="https://platform.claude.com/docs/en/about-claude/pricing",
+    verified_on="2026-12-06",
+    verified=True,
+)
 
 COMMITTED_M3_CONFIG = M2Config(
     evidence_root=r"C:\Users\User\WorldCraft-Evidence\imp-001-m3",
@@ -125,14 +142,17 @@ COMMITTED_M3_CONFIG = M2Config(
     pair=("pell_dunmore", "tamsin_vey"),
     spend_cap_usd=COMMITTED_CONFIG.spend_cap_usd,
     prepaid_backstop_usd=COMMITTED_CONFIG.prepaid_backstop_usd,
-    rates=COMMITTED_CONFIG.rates,
+    rates=M3_RATES,
     expected_packet_sha256=EXPECTED_M3_PACKET_SHA256,
     milestone_label="IMP-001 M3",
     file_prefix="M3_",
     record_type_prefix="imp-001-m3",
     contract="imp-001-text-v2",
     record_milestone_identity=True,
-    execution_locked=True,
+    execution_locked=False,
+    generation_locked=True,
+    expected_request_body_sha256=EXPECTED_M3_REQUEST_BODY_SHA256,
+    input_token_headroom_factor=Decimal("1.25"),
 )
 
 # The only configurations the CLI can select (AUTH-021 R7). Read-only.
@@ -173,9 +193,11 @@ __all__ = [
     "COMMITTED_M3_CONFIG",
     "COMMITTED_RATES",
     "EXPECTED_M3_PACKET_SHA256",
+    "EXPECTED_M3_REQUEST_BODY_SHA256",
     "EXPECTED_PACKET_SHA256",
     "HARNESS_VERSION",
     "M2Config",
+    "M3_RATES",
     "PROVIDER_KEY_PREFIX",
     "RETRY_POLICY_DECLARATION",
     "Rates",

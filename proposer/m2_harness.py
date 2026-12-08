@@ -6,17 +6,19 @@ IMP-001 M2 harness: dry-run and the single guarded attempt. Standard library onl
 
 `--milestone {m2,m3}` selects a COMMITTED configuration and is an option of each subcommand, after the
 subcommand name: `dry-run --milestone m3`, `run --authorization-ref X --milestone m3`. The default is m2.
-m3 is execution-locked and stops on the lock. No option can set or override anything inside a configuration.
+m3 is generation-locked: `run` stops on the lock as its first action, while `dry-run` is unaffected. No option can
+set or override anything inside a configuration.
 
 Constructing this file authorizes NEITHER command. `dry-run` makes one live token-count
 request and `run` makes a paid generation request; each needs its own operator authorization.
 There is no flag for the evidence root, no way to release or reset a reservation, and no
 resume or retry of an existing reservation.
 
-Order of a `run` (everything before step 7 can fail without consuming the milestone):
+Order of a `run` (everything before step 7 can fail without consuming the milestone; a configured generation
+lock stops the run before step 1):
   1 verify evidence root  2 milestone still open  3 pair + authorization reference
-  4 build packet + request, check pre-declared packet hash  5 count tokens
-  6 spending guard (fails closed)  7 CREATE THE RESERVATION  8 write packet/request evidence
+  4 build packet + request, check pre-declared packet and request-body hashes  5 count tokens
+  6 spending guard and, where configured, the input-token headroom check (both fail closed)  7 CREATE THE RESERVATION  8 write packet/request evidence
   9 send (A2 retry policy)  10 raw response  11 run record  12 PENDING billing addendum
   13 validate, verdicts, review files.
 The run record is written before the proposer's OUTPUT is parsed. Transport-level stream
@@ -62,6 +64,27 @@ def _assert_unlocked(cfg: M2Config) -> None:
     if cfg.execution_locked:
         raise HarnessStop(f"{cfg.milestone_label} is execution-locked in its committed configuration; "
                           "lifting the lock needs a reviewed code change under a separate authorization")
+
+
+def _assert_generation_unlocked(cfg: M2Config) -> None:
+    """AUTH-022. The FIRST action of run (never of dry_run): a generation-locked configuration cannot transmit."""
+    if cfg.generation_locked:
+        raise HarnessStop(f"{cfg.milestone_label} is generation-locked in its committed configuration; "
+                          "clearing the generation lock needs a reviewed code change under a separate authorization")
+
+
+def _input_headroom(cfg: M2Config, counted_input) -> Optional[dict]:
+    """AUTH-022. factor x counted input x input rate + max_tokens x output rate, against the spend cap. None when not configured."""
+    if cfg.input_token_headroom_factor is None:
+        return None
+    bound = None
+    if isinstance(counted_input, int) and not isinstance(counted_input, bool) and counted_input >= 0 \
+            and cfg.rates.input_per_mtok is not None and cfg.rates.output_per_mtok is not None:
+        bound = (cfg.input_token_headroom_factor * Decimal(counted_input) * cfg.rates.input_per_mtok
+                 + Decimal(cfg.max_tokens) * cfg.rates.output_per_mtok) / Decimal(1_000_000)
+    return {"factor": str(cfg.input_token_headroom_factor), "counted_input_tokens": counted_input,
+            "bound_usd": None if bound is None else str(bound), "cap_usd": str(cfg.spend_cap_usd),
+            "passed": bound is not None and bound <= cfg.spend_cap_usd}
 
 
 def _assert_contract_known(cfg: M2Config) -> None:
@@ -155,6 +178,8 @@ def dry_run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, connection_factor
         "request_parameters": bundle.parameters, "milestone_blocked_by_existing_artifacts": store.attempt_artifacts(),
         **_identity(cfg),
     }
+    if cfg.expected_request_body_sha256 is not None:
+        report["request_body_sha256_matches_expected"] = (bundle.generation_sha256 == cfg.expected_request_body_sha256)
     name = f"{cfg.file_prefix}DRYRUN_{_stamp(now)}.json"
     try:
         count = count_input_tokens(cfg, bundle.count_bytes, api_key, connection_factory=connection_factory, now=now)
@@ -167,6 +192,9 @@ def dry_run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, connection_factor
                                                     "response_sha256": sha256_hex(count["raw_response"])},
                   cost_report=cost, prepaid_backstop_usd=str(cfg.prepaid_backstop_usd),
                   note="The $5 prepaid balance is an independent backstop, not a substitute for this pre-send guard.")
+    headroom = _input_headroom(cfg, count["input_tokens"])
+    if headroom is not None:
+        report["input_headroom"] = headroom
     digest, _ = store.write_json_once(name, report)
     return dict(report, report_file=name, report_sha256=digest)
 
@@ -176,6 +204,7 @@ def dry_run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, connection_factor
 def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: str,
         connection_factory: Callable = default_connection_factory, repo_root=REPO_ROOT, pair: Optional[tuple] = None,
         git_info_fn: Callable = git_info, now: Callable = utc_now, sleep: Callable = time.sleep) -> dict:
+    _assert_generation_unlocked(cfg)                                 # AUTH-022: before everything else, the execution lock included
     _assert_unlocked(cfg)
     _assert_contract_known(cfg)
     if not api_key:
@@ -193,11 +222,18 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
     packet, bundle, matches = _prepare(cfg, pair, Path(repo_root))
     if matches is False:
         raise HarnessStop("the packet does not hash to the pre-declared packet_sha256; refusing to run")
+    if cfg.expected_request_body_sha256 is not None and bundle.generation_sha256 != cfg.expected_request_body_sha256:
+        raise HarnessStop("the generation request body does not hash to the pre-declared request_body_sha256; refusing to run")
     git = git_info_fn(repo_root)
 
     count = count_input_tokens(cfg, bundle.count_bytes, api_key, connection_factory=connection_factory, now=now)
     report = cost_report(count["input_tokens"], cfg.max_tokens, cfg.rates, cfg.spend_cap_usd)
     enforce_spend_guard(report)                                      # raises SpendGuardError; nothing reserved yet
+    headroom = _input_headroom(cfg, count["input_tokens"])           # AUTH-022, on this run's own recount; nothing reserved yet
+    if headroom is not None and not headroom["passed"]:
+        raise HarnessStop(f"input-token headroom check failed: {headroom['factor']} x counted input "
+                          f"({headroom['counted_input_tokens']}) plus the output ceiling bounds at {headroom['bound_usd']} USD, "
+                          f"above the {headroom['cap_usd']} USD cap")
 
     # ---- point of no return: from here the milestone stays blocked whatever happens ----
     reserved_utc = now()
@@ -210,6 +246,7 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
         "packet_sha256": bundle.packet_sha256_recomputed, "request_body_sha256": bundle.generation_sha256,
         "spend_guard": report, "retry_policy": RETRY_POLICY_DECLARATION, "max_retries": cfg.max_retries,
         **({"contract": cfg.contract} if cfg.record_milestone_identity else {}),
+        **({"input_headroom": headroom} if headroom is not None else {}),
     })
     packet_name, request_name, token_name = f"{p}PACKET.json", f"{p}REQUEST_BODY.json", f"{p}TOKEN_COUNT_RESPONSE.json"
     hashes = {store.reservation_name: reservation_sha}
@@ -321,7 +358,7 @@ def main(argv=None) -> int:
     # The only selection the CLI offers: which COMMITTED configuration to use. It cannot set any value inside one.
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--milestone", choices=sorted(COMMITTED_CONFIGS), default="m2",
-                        help="which committed configuration to use (default m2); m3 is execution-locked")
+                        help="which committed configuration to use (default m2); m3's run is generation-locked")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("dry-run", parents=[common], help="count input tokens and report the cost bound; sends no generation request")
     runner = sub.add_parser("run", parents=[common], help="the single paid attempt")
