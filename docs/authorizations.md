@@ -5521,3 +5521,938 @@ identity representation and the committed M3 configuration stand as implemented.
 
 AUTH-021 is exercised in Stage 1 only, locally; its Status line now reads as the operator directed in amendment 3. The pull request, the CI
 results and the merge are separate acts that follow the operator's explicit approval; the merge and the closure record are the operator's.
+
+---
+
+### AUTH-021 closure
+
+**Status: AUTH-021 SPENT AND CLOSED.** Merged as `a1bcb8d` (PR #28, merge commit, 2026-12-06 04:31:13 UTC, per GitHub).
+**PR:** head `332669de43c75ecb7eea663b7e033d92eed2a0e8`; PR CI run 47606965392 concluded `success` on Python 3.10, 3.11 and 3.12 (per GitHub, read 2026-12-07).
+**Suite:** the implementer ran the full suite on `main` at `a1bcb8d`: 732 tests OK; the `main` CI run on `a1bcb8d` concluded `success` on Python 3.10, 3.11 and 3.12 (run 47608614645, per GitHub, read 2026-12-07).
+**Recorded:** 2026-12-07 23:11:20 -0500 (machine clock).
+
+AUTH-021 has been exercised in full and holds no remaining authority. This record authorizes nothing further. It supersedes the entry's earlier status line without editing that line.
+
+---
+
+# AUTH-022 — IMP-001 M3.2: protocol, lock lift and the single Pell × Tamsin run
+
+**DRAFT v4, 2026-12-07. Unsigned. For joint review by the operator, Claude and ChatGPT. This draft authorizes nothing.**
+
+Supersedes:
+- draft v3: SHA-256 `737a6ba4dd52a7d0d97255b87ba22d7600908e02035beeecc6070f6fa9ce5384`, 52,084 bytes;
+- draft v2: SHA-256 `568eb75e785db0c97cc9ee2ad2198fa2779519652c47563fec22028f1a237975`, 40,459 bytes;
+- draft v1: SHA-256 `d16bb1cb1ff56e7b873753d9ae56b91cb822e52e8bfd883dbfbadadcc966cef6`, 26,504 bytes.
+
+Part 10 lists the v3 changes. Part 11 lists the v4 changes.
+
+**Basis.** All code references were read from a fresh clone of `main` at `a1bcb8d` (the AUTH-021 merge, PR #28):
+- `proposer/m2_config.py`
+- `proposer/m2_harness.py`
+- `proposer/m2_request.py`
+- `proposer/m2_provider.py` (`transmit`, `send_generation`, `count_input_tokens`, status constants)
+- `proposer/m2_evidence.py`
+- `proposer/tests/m2_support.py` (`FakeConnection.request` records the body it receives)
+- `proposer/tests/test_m2_provider.py` and `test_m2_harness.py` (the existing retry tests)
+- `requirements.txt` (no third-party dependencies)
+- `.gitignore`
+- `docs/imp_001_m2_measurement_protocol.md` (rev 2.1)
+- the AUTH-021 entry in `docs/authorizations.md`
+
+Values marked **[FILL]** are taken when the act is performed. They are not invented here.
+
+**Signatures and hashes are detached.**
+- A "signed" record carries the operator's name and date.
+- A record never contains its own SHA-256. A record is "hashed" when its finalized bytes are hashed and that hash is written into a *later*, separate record: an attestation, a later act, or the register.
+- Once a record has been hashed, it is never edited.
+
+```
+Authorizes:        IMP-001 M3.2, in three gates, each signed separately and executed in order:
+                   Gate A  one PR. It adds the M3 measurement protocol and the M3 lock change
+                           (dry run enabled, generation still locked). It also adds M3-only
+                           re-verified rates, the pinned request-body hash, the coded 25%
+                           input-token headroom check and M3 retry-boundary tests, and records
+                           the AUTH-021 closure and this entry.
+                   Gate B  one free dry run (token count only) into an evidence folder that the
+                           operator creates.
+                   Gate C  a signed Gate C authorization; one small PR that clears the
+                           generation lock and records the Gate B evidence hashes; then a signed
+                           Gate C execution record and the single paid Pell Dunmore x Tamsin Vey
+                           attempt.
+Package rule:      Issuing AUTH-022 means signing Gate A. Gates B and C have no force until each
+                   is signed in its own operator act, and each can be signed only after the
+                   previous gate's completion record exists. No gate's signature authorizes any
+                   act of a later gate.
+Does not:          amend IMP-001 M2 (verdict INVALID, evidence sealed, attempt consumed); rule on
+                   the Invented Bridge / Test 4 question; adopt Option C; authorize rendering;
+                   touch the seven reserved pairs; authorize any second M3 attempt or a
+                   replacement milestone; authorize the closure PR described in C.6 (that PR
+                   needs its own authorization).
+Granted at:        2026-12-07 13:32 America/New_York
+```
+
+---
+
+## Part 1 — Fixed parameters (frozen by this entry)
+
+| Item | Value | Where it is enforced |
+|---|---|---|
+| Pair | `("pell_dunmore", "tamsin_vey")` | `COMMITTED_M3_CONFIG.pair`; `run()` refuses any other pair |
+| Packet SHA-256 | `d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d` | pinned since AUTH-021; `run()` stops before reservation on a mismatch |
+| System prompt SHA-256 | `80361f93c11ac4ad3d15e16eb90fbf1e55e8e83f3d0e780d4a89c38061bb0210` | constant in `m2_request.py`, unchanged since M2 |
+| Generation request body SHA-256 | `0dc07145c4cbd2cac85c675a4c10d0227d91e5ff1a6d05be851e9fa11c68e22f`, 51,187 bytes | new pin (Gate A). Checked before the token count and before reservation. The bytes handed to the transport are tested against it (A.3.6). |
+| Model ID | `claude-opus-5-5` | committed config. The response's `model` field is checked at review (§2.5). |
+| `max_tokens` | 64,000 | committed config |
+| Thinking | `{"type": "adaptive"}`; temperature and every other sampling parameter omitted | `build_request` |
+| Stream | true | `build_request` |
+| Output contract | `imp-001-text-v2` | committed config. An unknown contract stops the run before any call. |
+| Spend ceiling | $2.00, an estimated pre-send upper bound | `enforce_spend_guard`, fail-closed, unchanged |
+| Input-token headroom | 1.25 × counted input × input rate + `max_tokens` × output rate must be ≤ $2.00, i.e. counted input ≤ 144,000 | new M3-only check in `run()`, against the run's own recount, before reservation (Gate A) |
+| Prepaid backstop | $5 | independent of the guard; Gate C precondition C.2.7 |
+| Rates | $4.00 / MTok input, $20.00 / MTok output, verified 2026-12-06 | new M3-only `Rates` object (Gate A) |
+| Retries | at most 2, and only after a proven pre-transmission failure (D2: Option 1, operator decision 2026-12-07) | `send_generation`, `max_retries = 2`; boundary tests in A.3.9 |
+| Interpreter invocation | `python -E -s -S -X "pycache_prefix=<fresh empty folder>"` | Gate B and Gate C commands; environment check E1–E4 (§B.1.5); `proposer/m3_env_check.py` (Gate A) |
+| Evidence root | `C:\Users\User\WorldCraft-Evidence\imp-001-m3` | committed config; created by the operator in Gate B only |
+
+**How the hashes were obtained.** Claude computed the three hashes offline on 2026-12-06 from the clone at `a1bcb8d`, using the unmodified `build_packet` and `build_request` and no network call. Each is checked again at three later points, and a mismatch at any of them is a stop condition:
+- Gate A recomputes them independently.
+- The operator recomputes the request-body hash on his Windows checkout at Gate B (B.1.3).
+- The operator recomputes it again at Gate C (C.2.4).
+
+**Scope of the freeze.** Changing any of the following changes the request-body hash and is outside this authorization: the pair, the character JSON, the REQ-001 text, the schema, the system prompt, the model, `max_tokens`, the thinking setting or the contract.
+
+**Identity of what was approved.** The approved protocol and implementation can be identified independently of this document:
+- The Gate B record, the Gate C authorization and the Gate C execution record each carry the protocol file's SHA-256 and the Gate A merge commit.
+- The Gate C execution record also carries the Gate C merge commit.
+- The run record's `repo_commit_sha` identifies the checkout the run used, which is the Gate C merge commit. The Gate A commit and the protocol hash stay traceable through the operator records.
+
+---
+
+## Part 2 — IMP-001 M3 measurement protocol (committed by Gate A as `docs/imp_001_m3_measurement_protocol.md`)
+
+**Status line for the committed file:** REVIEWED PROTOCOL for IMP-001 M3. This is not an authorization. Its presence in the repository grants no permission to call any API, spend money or run the proposer. Execution happens only under AUTH-022 Gates B and C.
+
+### 2.1 Scope
+
+- Exactly one transmitted generation request, on one pair: Pell Dunmore × Tamsin Vey. Then stop for review.
+- The model input is the M1 packet plus the unchanged, pair-neutral system prompt.
+  - Nothing sent to the model suggests, hints at or ranks a fusion mechanism.
+  - The reasons for choosing the pair, and any content of the DEV-CHAR-001 evaluation key, stay out of every model input.
+- No rendering. No re-runs, prompt edits or best-of-N.
+- Partial blinding is disclosed. The operator knows the authored Pell × Tamsin design. The proposer and the primary reviewer do not.
+
+### 2.2 Research question (carried forward from AUTH-021 unchanged)
+
+Can WorldCraft independently generate a defensible, genuinely emergent fusion without access to an existing authored solution, and how does its result compare with that solution after independent evaluation? Matching the authored design is not scored as better than producing a different defensible fusion.
+
+### 2.3 Verdicts, outcome classes and classification authority
+
+The three verdicts are kept from M2. They are recorded separately and never merged:
+- **VALID**: decided by the script, under `imp-001-text-v2`.
+- **DEFENSIBLE**: decided by review.
+- **CREATIVE**: decided by the operator.
+
+M2 protocol §§2–4 apply unchanged except where this protocol says otherwise.
+
+Outcome classes (carried forward from AUTH-021 unchanged):
+
+1. defensible and resembling the design (independent convergence);
+2. defensible and different (independent exploration);
+3. mechanically valid but creatively unsuccessful;
+4. mechanically valid, justified no-fusion;
+5. mechanically invalid.
+
+Inputs to classification. Each is fixed in its own record and never edited afterwards:
+
+| Input | Source |
+|---|---|
+| VALID | the harness verdict |
+| DEFENSIBLE | the blind primary review, with the secondary review recorded beside it |
+| CREATIVE | the operator's CREATIVE record, written after both review records are hashed and before the reveal |
+| Resemblance | the post-reveal comparison record |
+
+**Assignment rules (D6 as amended; D8 Option B, operator decision 2026-12-07):**
+
+- **Class 5** comes from VALID alone. A complete response that is a refusal, or that ends with `stop_reason = max_tokens`, is scored by the validator and is class 5, as in M2.
+- **Class 4**: a VALID no-fusion report whose rejection reasons the blind primary review finds true.
+- **Class 3** in this experiment means *mechanically valid but not defensible*. That covers a VALID no-fusion report whose rejection reasons do not hold, and a VALID proposal that fails DEFENSIBLE. The class wording is unchanged; this rule only fixes how it is applied.
+- **A VALID proposal that passes DEFENSIBLE is class 1 or 2.** The comparison record decides which.
+  - CREATIVE never changes the class.
+  - If CREATIVE is "no", the class carries the annotation "creatively unsuccessful".
+  - Every report that states the class also states the annotation.
+- **Final classification authority.** The operator assigns the final class in a separate, signed **Classification Record**.
+  - It cites the hash of every input record and applies the rules above.
+  - Where inputs conflict, it states the conflict and the rule applied.
+  - It does not alter, restate or overrule any underlying judgment.
+  - Where the primary and secondary reviews disagree on DEFENSIBLE, the blind primary review governs and the disagreement is quoted (§2.6 step 6).
+- **Run status is separate from outcome class.** If the single attempt produces no complete response for the validator, the class is "not assigned — no evaluable output", and the attempt is consumed. This covers `AMBIGUOUS`, a cut-off stream, `HTTP_ERROR` after transmission, and `NO_OUTPUT_PRE_TRANSMISSION_EXHAUSTED`. It adds no sixth class.
+
+### 2.4 Invented Bridge clause (carried forward from AUTH-021 unchanged; procedure added)
+
+> If the Invented Bridge / Test 4 question becomes relevant, the affected semantic judgment stays unresolved until an explicit ruling is recorded. That ruling may not use the evaluation key as its basis.
+
+Procedure:
+
+1. A reviewer who meets the question marks Test 4 `UNRESOLVED — INVENTED BRIDGE`, records the reasoning on both readings, and makes no judgment that depends on Test 4.
+2. **While any Invented Bridge judgment remains unresolved, the reveal (§2.6 step 5) and the Classification Record do not take place.** A judgment is resolved once the signed ruling exists and the reviewer's addendum (step 4) is hashed. The original marked record is preserved unchanged.
+3. The ruling is a separate operator act, outside AUTH-022.
+   - It is written as a general rule about disclosed Invented Bridges and Test 4, citing REQ-001 and the Fusion Engine Spec, with no reference to the authored Pell × Tamsin design.
+   - **It must be recorded, signed and hashed before anything that depends on it proceeds.**
+4. Each affected reviewer then completes the open judgment in an addendum. The original record stays unchanged, and the addendum cites the ruling's hash.
+5. Only then does the review order continue.
+
+### 2.5 Reproducibility record and model attribution
+
+M2 protocol §5 applies unchanged: the checklist, the run record written before parsing, the PENDING billing addendum, the allowlisted headers and the secret scan.
+
+At review, the response's own `model` field is compared with `claude-opus-5-5`. A mismatch:
+- does **not** authorize a retry or any further attempt;
+- does **not** invalidate, alter or remove any preserved evidence;
+- does **not** by itself change the VALID verdict, or any review judgment of the output as an artifact;
+- **suspends any claim that `claude-opus-5-5` was evaluated** until the discrepancy is resolved in a separate, signed operator record.
+
+The output's validity and the attribution of that output to the authorized model are recorded separately. The Classification Record and every report state the attribution status.
+
+### 2.6 Review order, reviewer isolation and key custody (carried forward from AUTH-021; procedure added)
+
+1. **Blind primary review (Claude), with isolation.**
+   - The review runs in a **claude.ai incognito chat, outside the Worldcraft Visuals Project**. That means no Project knowledge files, no Project or account memory, and no past-chat search or retrieval.
+   - Web search and connectors are not used.
+   - If incognito is unavailable, the operator uses a new chat outside any Project, with memory and chat search turned off in Settings, and discloses the substitute in the review record.
+   - The review record also discloses what cannot be isolated: the model's general training, and the profile rows Claude saw on 2026-12-07 (D7, Part 7). Those rows are packet content in any case.
+   - The operator supplies the materials in this order:
+     1. `M3_REVIEW_CARD.json` alone, or `M3_REVIEW_NO_FUSION_REPORT.json`;
+     2. after Claude records its own judgment, `M3_REVIEW_DECLARATIONS.json`;
+     3. then `M3_PACKET.json`, `M3_OUTPUT_TEXT.txt` and `M3_VERDICT.json` as needed.
+   - Claude follows M2 protocol §4 steps 1–4.
+   - The operator saves the record as a file, then signs, dates and hashes it.
+2. **Secondary review (ChatGPT).**
+   - Same materials and order, without Claude's record.
+   - Labeled as made by a reviewer exposed to the authored solution.
+   - Recorded and hashed.
+3. **CREATIVE record (operator).** Written after both review records are hashed, without changing either of them. Signed and hashed.
+4. **Review index.** Before any reveal, the operator writes one index file outside the evidence folder. It lists the hashes of the two review records, the CREATIVE record and any Invented Bridge ruling with its addenda.
+5. **Reveal and comparison.** Blocked while §2.4 applies.
+   1. The operator re-hashes the key's reference copy and confirms it still equals the AUTH-021 value (`810F9892…1DB9`; the full value is in AUTH-021 (d)).
+   2. The operator gives Claude **the Pell × Tamsin section only**, as text. The SHA-256 of that text, exactly as given, is recorded.
+   3. Claude writes a separate comparison record that settles resemblance (class 1 or 2). It changes no earlier record.
+6. **Disagreements.** Where the two reviews disagree, the blind primary review is the record of the experiment's independent judgment. The secondary review's disagreement is preserved, not averaged and not resolved.
+7. **Classification Record.** Written by the operator under §2.3, after step 5.
+8. **Custody.**
+   - The full key stays in the `m2-review-pack` folder. It is never uploaded to any Claude chat, to the Project or to Claude Code.
+   - **The only permitted disclosure is the narrow exception in step 5.2:** the Pell × Tamsin section, as text, to the reviewer conducting the comparison, after steps 1–4 are complete and §2.4 is clear.
+   - Nothing else from the key is disclosed to anyone before the Classification Record exists.
+   - A hash mismatch at step 5.1 is recorded as a custody breach before anything else proceeds.
+9. **Operator role.** Authorizes and holds custody. Does not steer the prompt, influence the two reviews or choose among attempts.
+
+### 2.7 Attempts and retries (D2: Option 1, operator decision 2026-12-07)
+
+- The proposer gets **one transmitted generation request**. Any output counts as the attempt, including refusals and truncation.
+- There are no SDK or client retries. The harness uses standard-library `http.client` with `auto_open` off; this is tested in `test_http_client_cannot_reconnect_and_resend_on_its_own`.
+- **This is a declared exception to the operator's earlier literal instruction "disabled automatic retries."** The harness may retry automatically at most twice inside one invocation, and only when it proved at its own connect step that no request byte was sent.
+- It never retries after transmission began, after an uncertain transmission state, or after any HTTP error response. Those cases are recorded as `AMBIGUOUS` or `HTTP_ERROR`, and the run stops.
+- Both reviewers support this exception, on the condition that the M3 retry-boundary tests in A.3.9 exist. The operator adopted it on 2026-12-07.
+- A new invocation never resumes or retries an existing reservation. `M3_RESERVATION.json` blocks M3 permanently.
+
+### 2.8 Preservation, stop procedures and sealing
+
+Nothing in the evidence folder is ever deleted, renamed, edited or reconstructed. Every operator record named below lives **outside** the folder, in `C:\Users\User\WorldCraft-Evidence\`, and is SHA-256 hashed when written.
+
+**(a) Failed dry run (Gate B)**
+
+- **A stop before any file is written** (lock, contract, key, isolation or root): the operator saves the full stderr in `AUTH-022_GateB_stop_<n>.md`.
+- **`CountTokensStop`**: the harness writes an `M3_DRYRUN_*.json` report with `status STOPPED`. The report is kept, and the operator also records the stderr.
+- **A dry run that completes but fails acceptance (B.3)**: the report is kept, and Gate B is not passed.
+- **Repeats**: at most two further dry runs. Each needs a short signed operator note, made before the repeat, naming the cause and the fix.
+  - A **local fix** needs only that note. A local fix changes no tracked file, no committed configuration and no interpreter installation. Examples: opening a fresh PowerShell session; using a new, empty cache-prefix folder; moving an unexpected untracked file out of the repository after recording its name and SHA-256.
+  - Any other fix is outside AUTH-022. It needs a reviewed amendment, and then Gate B restarts.
+- Dry-run files never block the milestone. Gate C relies only on the report that the Gate B record names.
+
+**(b) Stopped before reservation (Gate C)**
+
+- `run()` writes nothing in the folder. This covers stops at any of: either lock, contract, key, isolation, root, pair, packet pin, request-body pin, token count, spend guard, headroom.
+- The operator saves the stderr in `AUTH-022_GateC_stop_<n>.md`.
+- The milestone is not consumed.
+- A further invocation needs a new signed Gate C execution record (C.2.8) naming the cause and the fix. It is never automatic. Local fixes, as defined in (a), are allowed. A cause that needs any other change is outside AUTH-022.
+
+**(c) Pre-transmission retries exhausted**
+
+- Status `NO_OUTPUT_PRE_TRANSMISSION_EXHAUSTED`. The reservation exists, and $0 was spent on generation.
+- The harness writes the run record, the attempt logs, the PENDING billing addendum and the verdict file. These are kept as written.
+- **The milestone is consumed, and M3 closes with this run status and no outcome class.**
+- A replacement run would need a new authorization under a new milestone identity, outside AUTH-022.
+
+**(d) Incomplete evidence after reservation**
+
+This covers any stop after `M3_RESERVATION.json` exists but before every expected file exists: an `EvidenceError`, a `SecretDetected` refusal, a crash or a power loss.
+
+1. Touch nothing in the folder.
+2. Write `AUTH-022_GateC_incident.md`, containing:
+   - the full stderr, or a statement that it was not available (for example after a crash or power loss);
+   - the folder listing, with the size and SHA-256 of every file;
+   - the time;
+   - any provider request ID shown in an attempt log.
+3. Check the provider Console usage for the run window, and record whether a generation was billed. This is an observation, not a reconstruction.
+4. The milestone is consumed.
+5. The attempt is **NOT REPRODUCIBLE** if any item on the M2 §5 checklist is missing.
+6. Review proceeds only if `M3_RUN_RECORD.json` and the output text exist. Otherwise the run status is recorded and no class is assigned.
+
+Known edge: if the model's output contains the literal provider key prefix `sk-ant-`, the secret scan refuses to write that file. The secret rule wins. The incident record states this, and the raw response is lost by design.
+
+**(e) Sealing after any reserved run: procedural and tamper-evident, not immutable**
+
+1. Immediately after the run, the operator writes `AUTH-022_GateC_manifest.md`. It lists the name, size and SHA-256 of every file in the folder.
+2. The operator sets the read-only attribute on the folder's files. **This guards against accidental edits only; it is not proof of immutability.**
+3. The operator copies the folder and the manifest to a second location that is not on the laptop's internal drive, and checks that the copy's hashes match the manifest.
+4. The manifest's own SHA-256 is recorded in a separate signed completion note (`AUTH-022_GateC_completion.md`) and, later, in the register by the closure PR (C.6).
+   - That makes the git history an independent reference copy of the manifest hash.
+   - Any later doubt is settled by re-hashing against both references.
+5. If a second location is not available, the operator records that, and the seal rests on the manifest and the register entry alone.
+
+---
+
+## Part 3 — Gate A: protocol, locks, rates, pin, headroom, retry tests, closure (one PR)
+
+### A.0 Starting point
+
+The implementer starts from `main` at `a1bcb8d`, reached by a `git fetch origin` that the operator authorized and a fast-forward of the local `main`. If `origin/main` has moved past `a1bcb8d`, stop and report. The operator decides whether to rebase this entry.
+
+### A.1 Scope (target files)
+
+1. **`docs/imp_001_m3_measurement_protocol.md`** (new): Part 2 of this entry, as approved.
+2. **`proposer/m2_config.py`.** Every new field defaults to the value that preserves M2.
+   - New `M3_RATES = Rates(Decimal("4.00"), Decimal("20.00"), source=<pricing URL>, verified_on="2026-12-06", verified=True)`, and `COMMITTED_M3_CONFIG.rates = M3_RATES`. **`COMMITTED_RATES` (M2) stays `verified_on="2026-11-15"`.**
+   - New field `generation_locked: bool = False`. For M3: `execution_locked=False`, `generation_locked=True`.
+   - New field `expected_request_body_sha256: Optional[str] = None`. M3 sets the Part 1 value.
+   - New field `input_token_headroom_factor: Optional[Decimal] = None`. M3 sets `Decimal("1.25")`.
+   - M3 `max_retries` stays 2, inherited and unchanged.
+   - The "PLACEHOLDERS" comment is replaced by a statement that M3.2 confirmed the values under AUTH-022.
+3. **`proposer/m2_harness.py`**
+   - **Generation lock.** The first action of `run()`: if `generation_locked` is set, raise `HarnessStop` naming the generation lock. This comes before `_assert_unlocked`, the key check and everything else. **`dry_run()` does not consult it.**
+   - **Request-body pin.** In both `run()` and `dry_run()`, after the request is built and before the token count: if `expected_request_body_sha256` is set and differs from `bundle.generation_sha256`, `run()` raises `HarnessStop`. `dry_run()` records `request_body_sha256_matches_expected`, for M3 only.
+   - **Headroom.** In `run()`, after `enforce_spend_guard(report)` and before `store.reserve(...)`:
+     - if `input_token_headroom_factor` is set, compute in `Decimal`, using **this run's own recount**: `headroom_bound = (factor × counted_input × input_rate + max_tokens × output_rate) / 1,000,000`;
+     - if `headroom_bound > spend_cap_usd`, raise `HarnessStop`;
+     - the M3 reservation records an `input_headroom` object (factor, counted input, bound, cap, passed);
+     - `dry_run()` reports the same object, for M3 only;
+     - **`m2_request.py` is not touched.**
+4. **`proposer/m3_env_check.py`** (new; standard library only; the B-03 control). Run as a module, it:
+   - imports `proposer.m2_harness`;
+   - checks that `sys.flags.ignore_environment`, `sys.flags.no_user_site` and `sys.flags.no_site` are all set, and that `sys.pycache_prefix` is set to an existing folder outside the repository;
+   - checks every loaded module that is not in the standard library:
+     - its `__file__` ends in `.py` and lies inside the repository;
+     - its loader is a source loader, not `SourcelessFileLoader`;
+     - its `__cached__`, if present, lies under `sys.pycache_prefix`;
+   - prints a JSON report: Python version, executable, flags, prefix, and the module list with each module's file and cached path;
+   - exits 0 only if every check passes, and 1 otherwise.
+
+   It writes nothing except what Python itself writes into the prefix folder. The decision logic lives in a pure function that takes the module list, the prefix and the repository root, so it can be tested with synthetic modules.
+5. **`proposer/tests/`**
+   - **Every behavior test sets both locks explicitly.** Tests are built with `dataclasses.replace(COMMITTED_M3_CONFIG, execution_locked=..., generation_locked=..., evidence_root=<tmp>, ...)`. This applies to new tests and to the existing `M3TestCase.setUp` (edit T-1). No behavior test depends on the committed lock state (B-04).
+   - **`test_m3_committed_state.py`** (new). The only file that reads the committed M3 lock state (A.3.2). Gate C and the closure PR edit only this file.
+   - **New `test_m3_env_check.py`.** It has two parts:
+     - unit tests of the pure check: a clean source module passes; each of the following fails: a sourceless `.pyc`, a module outside the repository, a `__cached__` path outside the prefix, a missing flag;
+     - one subprocess test that runs `sys.executable -E -s -S -X pycache_prefix=<new temp folder> -m proposer.m3_env_check` from the repository root and expects exit 0.
+   - **Predeclared edits to existing AUTH-021 tests in `test_m3_milestone.py`.** These are required because those tests assert the committed lock state, which Gate A changes (N-01). No other existing assertion is edited:
+     - **T-1** `M3TestCase.setUp`: add `generation_locked=False` next to the existing `execution_locked=False`.
+     - **T-2** `M3Config.test_values`:
+       - remove `self.assertTrue(c.execution_locked)`;
+       - remove `"rates"` from the equal-to-M2 loop;
+       - add assertions that the M3 rates equal M2's input rate, output rate and source, with `verified_on == "2026-12-06"` and `verified is True`.
+     - **T-3** `LockTests.test_the_committed_m3_configuration_stops_before_looking_at_its_root`: removed. Its coverage moves to `test_m3_committed_state.py`.
+     - **T-4** the CLI test `test_milestone_m3_exits_2_on_the_lock_even_without_a_key`: removed. Its coverage moves to `test_m3_committed_state.py`.
+     - **T-5** `test_no_option_or_environment_variable_reaches_the_configuration`: remove only its final line, `self.assertTrue(COMMITTED_M3_CONFIG.execution_locked)`. Its coverage moves.
+   - New tests may be appended to `test_m3_milestone.py`. Every other existing test file is unedited.
+6. **`docs/authorizations.md`**: append, in order, the AUTH-021 closure (A.4), this entry, the operator statement and the Stage 1 record.
+
+**Protected (the diff must be empty):**
+- `m2_validate.py`, `m2_request.py`, `m2_provider.py`, `m2_evidence.py`, `packet.py`;
+- `proposer/inputs/`, `dev_data/`;
+- `docs/imp_001_m2_measurement_protocol.md`;
+- `fusion_synthesis/`, `fusion_engine/`, `fusion_viewer/`;
+- `server.py`, `dashboard.html`;
+- every byte of the register before the appended text.
+
+**New scope compared with v2:**
+- the M3 retry-boundary tests (A.3.9);
+- the transport-bytes test (A.3.6);
+- the A.0 starting-point check.
+
+**New scope compared with v3:**
+- `proposer/m3_env_check.py`, a new standard-library module that is used only by the operator's environment check and never by the harness;
+- its tests;
+- the predeclared edits T-1 to T-5 to existing AUTH-021 tests.
+
+The harness gains no production code beyond v2.
+
+### A.2 Stages, approvals and network permissions
+
+| Stage | Permitted network activity | Other limits |
+|---|---|---|
+| **Stage 1** (Claude Code, local, branch `auth-022-m3-2`) | `git fetch origin`; read-only GitHub metadata (`gh pr view`, `gh run view`); read-only HTTPS reading of the provider's public documentation pages under `docs.claude.com` / `platform.claude.com` (for A2) | No commit, push or PR. No `api.anthropic.com` request of any kind. |
+| **Stage 2** (only after the operator explicitly approves the Stage 1 report in writing) | `git push` of the branch; **creating the PR** (a GitHub write); read-only GitHub metadata | No merge; no other GitHub write. |
+| **Merge** | the operator only | — |
+| **Every stage** | — | No request to any Anthropic API endpoint. Reading public documentation is not an API call. `ANTHROPIC_API_KEY` is neither set nor used. |
+
+**Gate A is complete when** the `main` CI run on the merge commit concludes `success` on Python 3.10, 3.11 and 3.12.
+
+**Files the implementer must not create, read or list:**
+- anything under `C:\Users\User\WorldCraft-Evidence\` or `C:\Users\User\Desktop\m2-review-pack\`;
+- the evaluation key.
+
+### A.3 Acceptance criteria
+
+1. **M2 equivalence.**
+   - Every AUTH-021 M2-equivalence test passes unedited.
+   - M2 file names, record types, key sets, key order and values are unchanged, including `rates_verified_on = 2026-11-15`.
+   - M2 reservations and dry-run reports gain no `input_headroom` key and no `request_body_sha256_matches_expected` key.
+2. **Committed-state test.** `test_m3_committed_state.py` has one function, `test_m3_committed_lock_state`. It asserts:
+   - (i) `execution_locked is False`, `generation_locked is True`, `max_retries == 2` and `rates.verified_on == "2026-12-06"`;
+   - (ii) `run()` on the committed M3 config, with and without a key, raises `HarnessStop` naming the generation lock, with zero connections and zero files;
+   - (iii) `dry_run()` on the committed M3 config, with only `evidence_root` swapped for a temporary root and a mocked count endpoint, completes with exactly one count-tokens connection and zero generation connections;
+   - (iv) through the CLI, with no API key:
+     - `run --authorization-ref T --milestone m3` exits 2 with a message naming the generation lock;
+     - `dry-run --milestone m3` exits 2 with the "no API key" message.
+
+   The replacement text for Gate C and for the closure is fixed in advance, in C.1.2 and C.6.
+3. **Generation lock.** With both locks set explicitly (`execution_locked=False`, `generation_locked=True`), `run()` stops as its **first** action: before the key check, root verification, packet build, any connection and any file write.
+4. **Dry run unaffected.** With both locks set explicitly (`execution_locked=False`, `generation_locked=True`), `dry_run()` completes and writes exactly one `M3_DRYRUN_*.json` showing:
+   - `rates_verified_on = 2026-12-06`;
+   - `packet_sha256_matches_expected = true`;
+   - `request_body_sha256_matches_expected = true`;
+   - `input_headroom.passed = true`.
+5. **Request-body pin.** With both locks cleared explicitly, a request body that differs by one byte stops before the token count, with zero count connections and no reservation.
+6. **Transport bytes (AC-02).** With both locks cleared explicitly, and the committed pair and packet, a mocked complete M3 run must show all of the following:
+   - the `body` recorded by `FakeConnection.request` for the single generation request has SHA-256 equal to the Part 1 pin and is exactly 51,187 bytes;
+   - the count-tokens request body is exactly `bundle.count_bytes`;
+   - the reservation's `request_body_sha256` and `M3_REQUEST_BODY.json` both equal the pin.
+
+   The implementer also reports, with file and line references, whether `transmit()` passes `body` to `conn.request` unchanged. Claude's reading at `a1bcb8d`: `run()` passes `bundle.generation_bytes` to `send_generation`, which passes it to `transmit`, which calls `conn.request("POST", path, body=body, headers=headers)`. No provider change is requested unless that reading turns out wrong; if it does, stop and report. Correspondence below `http.client` (socket bytes) is assumed, not tested (assumption A8).
+7. **Headroom.** With both locks cleared explicitly and a mocked recount:
+   - 144,000 tokens passes, and the reservation records `input_headroom.passed = true`;
+   - 144,001 tokens raises `HarnessStop` after the count and before reservation, with zero generation connections and no reservation file;
+   - 180,000 tokens passes the existing $2 guard but fails headroom.
+8. **Negative controls.** Each of the following changes must make at least one test fail:
+   - the generation lock removed;
+   - the generation lock moved after the key check;
+   - the generation lock applied to `dry_run()`;
+   - the request-body check removed;
+   - the headroom check removed;
+   - the headroom check moved after `store.reserve`;
+   - M3 rates pointed back at `COMMITTED_RATES`;
+   - `execution_locked` left `True`;
+   - M3 `max_retries` changed to 0 or 3;
+   - `m3_env_check` made to accept a sourceless module, a module outside the repository, or a `__cached__` path outside the prefix;
+   - any behavior test made to inherit a lock from `COMMITTED_M3_CONFIG` instead of setting it, checked by flipping each committed lock in a temporary copy (only `test_m3_committed_state.py` may fail);
+   - the transport body altered by one byte after hashing.
+9. **M3 retry boundaries (D2 condition).**
+   - The existing M2-config tests are cited by name, and they pass unedited:
+     - `test_m2_provider.py`: `test_connect_failures_are_retried_at_most_twice_then_stop`, `test_a_connect_failure_then_success_sends_exactly_one_generation_request`, `test_retries_come_from_the_config_not_a_hidden_default`, `test_every_post_transmission_failure_stops_after_exactly_one_send`, `test_an_explicit_http_error_is_not_retried`, `test_a_connection_exception_alone_is_not_proof_of_non_transmission`, `test_http_client_cannot_reconnect_and_resend_on_its_own`, `test_retry_follows_the_durable_log_and_never_precedes_it`, `test_if_the_outcome_log_fails_there_is_no_retry`;
+     - `test_m2_harness.py`: `test_a_retry_after_a_proven_non_transmission_is_logged_in_the_durable_reservation_trail`, `test_an_http_error_is_recorded_and_not_retried`, `test_an_ambiguous_stream_is_recorded_as_ambiguous_with_the_partial_bytes_and_stops`, `test_exhausted_pre_transmission_retries_are_recorded_with_no_response_and_still_block`.
+   - **New M3 equivalents.** Both locks cleared explicitly, temporary root, `M3_`-prefixed files, `imp-001-m3-*` record types:
+     - three connect failures give `NO_OUTPUT_PRE_TRANSMISSION_EXHAUSTED`, 3 connects, 0 requests, a reservation present, and a second invocation stops on the reservation;
+     - one connect failure then success gives exactly one generation request;
+     - each post-transmission failure gives exactly one generation request and `AMBIGUOUS`;
+     - HTTP errors 400, 429, 500 and 529 each give exactly one request and `HTTP_ERROR`;
+     - the attempt logs precede every retry.
+10. **No overrides.** No flag, environment variable or argument can clear either lock, or change the pin, the headroom factor or `max_retries`. The A3 rejection tests are extended to cover these.
+11. **Hashes.** The implementer recomputes and reports the three Part 1 hashes and the body length.
+12. **Assumption A2 confirmed or refuted.** A2 (`max_tokens` bounds thinking tokens) is confirmed against the provider's public documentation and cited by URL and read date. If it cannot be confirmed, stop.
+13. **Bytecode and interpreter control (B-03).**
+    - `test_m3_env_check.py` passes in CI on all three Python versions, including its subprocess test.
+    - On the implementer's machine, both `python -E -s -S -X "pycache_prefix=<new empty folder>" -m proposer.m3_env_check` and `... -m proposer.m2_harness --help` exit 0.
+    - The Stage 1 record includes a planted-bytecode demonstration in a temporary copy of the repository. A stale `.pyc` placed in a `__pycache__` folder is loaded under plain `python`, and is not loaded under `-X pycache_prefix=<empty folder>`. A sourceless `.pyc` is rejected by `m3_env_check`.
+14. **Committed-state independence (B-04).** With `test_m3_committed_state.py` set aside, the suite passes for each of these committed lock states, applied in a temporary copy: Gate A (False, True), Gate C (False, False), closure (True, True). This proves that only the committed-state file depends on the committed locks.
+15. **Register.** Byte-identical prefix to `a1bcb8d`, LF only, trailing newline.
+16. **CI.** Green on 3.10, 3.11 and 3.12.
+
+### A.4 AUTH-021 closure (appended in the same PR, in the AUTH-020 closure format)
+
+```
+### AUTH-021 closure
+
+Status: AUTH-021 SPENT AND CLOSED. Merged as a1bcb8d (PR #28, merge commit, [FILL] UTC, per GitHub).
+PR: head [FILL]; PR CI run [FILL] concluded success on Python 3.10, 3.11 and 3.12 (per GitHub, read [FILL]).
+Suite: the implementer ran the full suite on main at a1bcb8d: [FILL] tests OK; the main CI run on a1bcb8d
+concluded success on Python 3.10, 3.11 and 3.12 (run [FILL], per GitHub, read [FILL]).
+Recorded: [FILL] (machine clock).
+
+AUTH-021 has been exercised in full and holds no remaining authority. This record authorizes nothing further.
+It supersedes the entry's earlier status line without editing that line.
+```
+
+Evidence requirements:
+- Every value comes either from GitHub (`gh pr view 28`, `gh run view <id>`) or from a local suite run on a clean checkout of `a1bcb8d`.
+- The Stage 1 record gives the command and read date for each value.
+- A value that cannot be read is reported, not estimated, and stops Stage 1.
+
+### A.5 Stop conditions (Stage 1 halts and reports)
+
+- `origin/main` is not at `a1bcb8d` (A.0).
+- Any Part 1 hash or the body length differs.
+- Any M2-equivalence test or cited retry test needs editing to pass.
+- Any existing test needs an edit other than T-1 to T-5.
+- The planted-bytecode demonstration (A.3.13) does not behave as stated.
+- The generation lock cannot be placed ahead of every other action in `run()`.
+- The headroom check cannot be placed between the recount and the reservation without touching a protected file.
+- The transport does not receive `bundle.generation_bytes` unchanged.
+- A2 cannot be confirmed.
+- A test would need the real evidence folder, the evaluation key, any M2 evidence or a real API key.
+- An AUTH-021 closure value cannot be read.
+- Any change is needed outside A.1.
+
+### A.6 Gate A does not authorize
+
+- creating the evidence folder;
+- any dry run, token count or generation call;
+- clearing the generation lock;
+- opening or searching the evaluation key.
+
+---
+
+## Part 4 — Gate B: one free dry run
+
+### B.1 Preconditions (each checked and recorded by the operator before Gate B is signed)
+
+1. Gate A is merged, and `main` CI is green at the merge commit.
+2. `git rev-parse HEAD` equals the Gate A merge commit, and `git status --porcelain --untracked-files=no` is empty.
+3. The request-body hash, recomputed on this checkout, equals the Part 1 value. The command is supplied in the Gate A Stage 1 record.
+4. `C:\Users\User\WorldCraft-Evidence\imp-001-m3` does not yet exist.
+5. **Environment check E1–E4 passes (AC-04, B-03).** It is run in the PowerShell session that will run the dry run, from the repository root.
+   - **E1, untracked and ignored files.** `git status --porcelain --ignored` lists only:
+     - `!!` entries that are `__pycache__/` directories;
+     - `!! containment_matrix.json`;
+     - `?? scratch_note_contract002_gap5_citation_drift.md`;
+     - `?? scratch_ruling002_10.5_worksheet.md`.
+
+     **Any `*.pyc` outside a `__pycache__` directory, and any other entry, is a stop.** Existing files are not deleted. The operator records the entry and decides under §2.8(a): a local fix with a signed note, or an amendment. Under E2, the `__pycache__` folders are bypassed rather than trusted.
+   - **E2, fresh bytecode cache and source-only imports.** First choose a new, empty cache folder for this gate and confirm that it does not exist yet:
+
+     ```
+     $pfx = "C:\Users\User\WorldCraft-Pycache\gate-b-1"
+     Test-Path $pfx
+     New-Item -ItemType Directory $pfx
+     python -E -s -S -X "pycache_prefix=$pfx" -m proposer.m3_env_check
+     ```
+
+     - `Test-Path` must print `False` before the folder is created.
+     - `m3_env_check` must exit 0. Its report must show:
+       - Python 3.10 or later;
+       - the expected interpreter path;
+       - every non-standard-library module loaded from a `.py` file inside `C:\Users\User\WorldCraft-Visuals\`;
+       - every `__cached__` path under `$pfx`;
+       - no sourceless module.
+     - The report is saved, unedited, as `AUTH-022_GateB_envcheck_<n>.json` outside the evidence folder.
+     - A repeat (§2.8(a)) uses a new folder: `gate-b-2`, `gate-b-3`.
+   - **E3, Python environment variables.** `Get-ChildItem env:PYTHON*` is recorded. Python ignores these variables under `-E`; the record documents what was present.
+   - **E4, startup customization.** `-S` disables `site`, so `sitecustomize`, `usercustomize`, `.pth` files and user site-packages are not loaded. E2 confirms the flags and that none of these modules was loaded.
+
+### B.2 Acts authorized
+
+1. The operator creates `C:\Users\User\WorldCraft-Evidence\imp-001-m3` as an empty, ordinary folder (not a link or junction).
+2. The operator sets `ANTHROPIC_API_KEY` in the PowerShell session only. The key is never pasted into any chat, file or record.
+3. In the same session, and with the same `$pfx` used for E2, the operator runs:
+
+   `python -E -s -S -X "pycache_prefix=$pfx" -m proposer.m2_harness dry-run --milestone m3`
+
+   Repeats are allowed only under §2.8(a). E1–E4 are re-run, with a new prefix folder, before each repeat.
+
+### B.3 Acceptance (every item must hold; each is recorded in the Gate B record)
+
+- Exit code 0. `status = COMPLETE` and `generation_request_sent = false`.
+- `git.commit` equals the Gate A merge commit, and `tracked_tree_dirty = false`.
+- `packet_sha256_matches_expected = true`.
+- `request_body_sha256_matches_expected = true`, and `request_body_sha256` equals the Part 1 value.
+- `rates_verified_on = 2026-12-06`, `model = claude-opus-5-5`, `max_tokens = 64000`.
+- `cost_report.within_cap = true` and `input_headroom.passed = true`.
+- The folder holds only `M3_DRYRUN_*.json` files, and the accepted one is named.
+
+### B.4 Gate B record
+
+A signed operator file outside the folder: `C:\Users\User\WorldCraft-Evidence\AUTH-022_GateB_record.md`. It contains:
+- the Gate A merge commit and the protocol file's SHA-256;
+- the E1–E4 results and the prefix folder used;
+- **the name, size and SHA-256 of every file in the folder** (every dry-run report, accepted or not);
+- the name and SHA-256 of every Gate B stop record;
+- the name and SHA-256 of every E2 report;
+- which report was accepted;
+- the B.3 values.
+
+### B.5 Gate B attestation (B-02)
+
+Once the Gate B record is final, the operator hashes it and writes a separate signed attestation: `C:\Users\User\WorldCraft-Evidence\AUTH-022_GateB_attestation.md`. The attestation states the Gate B record's file name, size and SHA-256. The attestation's own hash is computed and carried into Gate C. Neither record contains its own hash.
+
+---
+
+## Part 5 — Gate C: clear the generation lock, then the single paid attempt
+
+### C.0 Gate B evidence re-verification before Gate C is authorized (R2 first check, B-02)
+
+Before the operator signs the Gate C authorization (C.0a), he re-hashes the Gate B material and compares each item against its reference:
+
+| Re-hashed | Reference |
+|---|---|
+| the Gate B record | the hash stated in the Gate B attestation (B.5) |
+| every file in the evidence folder | the Gate B record |
+| every Gate B stop record and every E2 report | the Gate B record |
+
+The folder must contain no file that the Gate B record does not list. A mismatch is a stop: the operator writes a custody-breach record, and Gate C is not authorized.
+
+### C.0a Gate C authorization (B-01)
+
+A signed operator record outside the folder: `C:\Users\User\WorldCraft-Evidence\AUTH-022_GateC_authorization.md`. It is signed after C.0 passes and **before** Claude Code starts the Gate C PR. It contains:
+- the C.0 result;
+- the Gate A merge commit and the protocol file's SHA-256;
+- the hashes of the Gate B record and the Gate B attestation.
+
+It authorizes two things:
+- the Gate C PR (C.1);
+- **conditionally**, the single invocation in C.3. That invocation may happen only after the PR is merged and every C.2 precondition is met and recorded in the Gate C execution record (C.2.8).
+
+Its hash is computed and goes into the PR's register append.
+
+### C.1 Gate C PR
+
+**C.1.1 Scope.** Exactly three files:
+- `proposer/m2_config.py`: M3's `generation_locked=True` becomes `False`, with a comment citing AUTH-022 Gate C. Nothing else changes.
+- `proposer/tests/test_m3_committed_state.py`: `test_m3_committed_lock_state` is replaced with the text fixed in C.1.2. Nothing else changes.
+- `docs/authorizations.md`: an append containing:
+  - the SHA-256 of the Gate C authorization;
+  - the C.0 result;
+  - the SHA-256 of the Gate B record and of the Gate B attestation;
+  - the name, size and SHA-256 of every evidence-folder file (with the accepted report marked), of every Gate B stop record, and of every E2 report;
+  - the **run-command template**: `python -E -s -S -X "pycache_prefix=<fresh empty folder>" -m proposer.m2_harness run --milestone m3 --authorization-ref "AUTH-022 Gate C <SHA-256 of the Gate C execution record>"`.
+
+  The template's placeholder is filled only when the command is run (C.3). The register never needs the execution record's hash in advance.
+
+**C.1.2 Fixed replacement for `test_m3_committed_lock_state`.** It asserts:
+- (i) `execution_locked is False`, `generation_locked is False`, `max_retries == 2` and `rates.verified_on == "2026-12-06"`;
+- (ii) `run()` on the committed M3 config **without** an API key passes both locks and stops at the API-key check, with zero connections and zero files;
+- (iii) the same dry-run assertion as in Gate A, unchanged;
+- (iv) through the CLI, with no API key, both `run --authorization-ref T --milestone m3` and `dry-run --milestone m3` exit 2 with the "no API key" message.
+
+Every other test stays unedited and keeps passing. A.3.14 already proved this for the Gate C lock state.
+
+**C.1.3 Stages, approvals and network permissions** (the A.2 table, applied to this PR):
+- **Stage 1:** local, branch `auth-022-gate-c`, no commit. `git fetch` and read-only `gh` only.
+- **Stage 2:** begins **only after the operator explicitly approves the Stage 1 report in writing**. `git push` and PR creation.
+- **Merge:** the operator only.
+- No Anthropic endpoint in any stage. `ANTHROPIC_API_KEY` is neither set nor used.
+
+**C.1.4 Implementer restrictions.**
+- **Claude Code does not run `m3_env_check`, `dry-run` or `run`.**
+- It does not create, read or list the evidence folder or any operator record. The operator supplies the register values as text.
+
+**C.1.5 Acceptance.**
+- `git diff --stat` against the Gate A merge commit shows exactly the three files.
+- The operator reviews the **full diff** of all three files, not only the stat.
+- The register prefix is byte-identical.
+- The full suite and CI are green on Python 3.10, 3.11 and 3.12.
+- The negative control "`generation_locked` left `True`" fails C.1.2.
+
+**C.1.6 Stop conditions.**
+- Any change is needed outside the three files.
+- Any Gate A test fails.
+- The register prefix differs.
+- `origin/main` has moved past the Gate A merge commit in a way that touches anything other than this PR's files.
+
+### C.2 Preconditions (checked and recorded by the operator immediately before the run, in one sitting)
+
+1. The local checkout is at the Gate C merge commit, and the tracked tree is clean.
+2. **Gate B evidence re-verified a second time (R2 second check, B-02).** The operator re-hashes every file in the evidence folder, the Gate B record, the Gate B attestation, every Gate B stop record and every E2 report. Each must equal the value in the merged Gate C register append, with no extra or missing file. A mismatch is a stop: the operator writes a custody-breach record and does not run.
+3. E1–E4 (§B.1.5) are re-run in the session that will run the attempt, using a new, empty prefix folder (`C:\Users\User\WorldCraft-Pycache\gate-c-1`). The E2 report is saved as `AUTH-022_GateC_envcheck_<n>.json`.
+4. The request-body hash, recomputed on this checkout, equals the Part 1 value.
+5. Pricing is re-read on the provider's pricing page **on the same calendar day as the run**. Opus 5.5 must still be $4 / $20 per MTok, with no applicable modifier from Part 6. Any change is a stop. Rates change only through a new reviewed PR.
+6. The evaluation key's reference copy is re-hashed and equals the AUTH-021 value. The result is recorded.
+7. The prepaid backstop is in place: Console auto-reload is off, and the available credit is no more than $5.
+8. **Gate C execution record (B-01).** A signed operator record outside the folder: `C:\Users\User\WorldCraft-Evidence\AUTH-022_GateC_execution_record.md`. It records:
+   - the results of items 1–7;
+   - the E2 report's hash and the prefix folder;
+   - the Gate A and Gate C merge commits;
+   - the protocol file's SHA-256;
+   - the Gate C authorization's SHA-256.
+
+   It is finalized and then hashed. It does not contain its own hash. A further invocation after a pre-reservation stop (§2.8(b)) needs a new execution record.
+
+### C.3 Act authorized: exactly one invocation, run by the operator
+
+In the same session and with the same `$pfx` as C.2.3:
+
+`python -E -s -S -X "pycache_prefix=$pfx" -m proposer.m2_harness run --milestone m3 --authorization-ref "AUTH-022 Gate C <SHA-256 of the Gate C execution record>"`
+
+At run time the harness recounts input tokens. Before anything is reserved, it enforces both the $2.00 guard and the 25% headroom check against that recount.
+
+### C.4 Outcomes
+
+Every outcome is handled under §2.8(b)–(d). Nothing is deleted, edited, re-run or excluded.
+
+### C.5 Sealing
+
+Per §2.8(e), after any run that created a reservation.
+
+### C.6 Closure PR (described here; it needs its own authorization)
+
+The next register PR after the run, authorized separately, does three things:
+- records the closure of AUTH-022, including the manifest's SHA-256 (§2.8(e));
+- **restores both M3 locks** to `execution_locked=True` and `generation_locked=True`;
+- replaces `test_m3_committed_lock_state` with a closure version that asserts:
+  - (i) both locks `True` and `max_retries == 2`;
+  - (ii) `run()` stops on the generation lock, with zero connections and zero files;
+  - (iii) `dry_run()` stops on the execution lock, with zero connections and zero files;
+  - (iv) through the CLI, with no API key, both commands exit 2 with a message naming a lock.
+
+  Every other test stays unedited. A.3.14 already proved this for the closure lock state.
+
+The reservation is never touched. Restoring the locks is defense in depth and does not replace reservation enforcement.
+
+**Lock lifecycle:**
+
+| Point | `execution_locked` | `generation_locked` |
+|---|---|---|
+| Before Gate A (AUTH-021) | True | — (field does not exist) |
+| After Gate A, through Gate B | False | True |
+| After the Gate C PR | False | False |
+| After the closure PR | True | True |
+
+---
+
+## Part 6 — Spend bound, uncertainty and pricing modifiers
+
+**Enforced in code at run time, before reservation, against the run's own recount of input tokens:**
+- **Existing guard:** `counted_input × $4/MTok + 64,000 × $20/MTok ≤ $2.00`. Output alone bounds at **$1.28**.
+- **New headroom check:** `1.25 × counted_input × $4/MTok + $1.28 ≤ $2.00`, i.e. counted input ≤ 144,000.
+- Both checks fail closed.
+- $2.00 is an estimated ceiling, not billed cost. Billed cost is recorded separately (M2 §5).
+
+**Expected input.** The request body is 51,187 bytes. A rough estimate is 12,000–17,000 input tokens, about $0.05–$0.07. This estimate is for review only; the dry run is the measurement.
+
+**Modifiers checked against the request as built:**
+
+| Modifier | Applies? | Basis |
+|---|---|---|
+| Long-context surcharge | No | none published for Opus 5.5 (verified 2026-12-06) |
+| Prompt caching (write premium) | No | no `cache_control` in the body |
+| Batch API | No | Messages endpoint, streaming |
+| Fast / priority mode | No | no such parameter in the body |
+| Data residency / regional inference | No | no geography parameter; default routing |
+| Tool-use system tokens | No | no tools in the body |
+| Thinking tokens | Billed as output | bounded by `max_tokens` (A2, confirmed in Gate A) |
+
+---
+
+## Part 7 — Decisions
+
+| # | Status |
+|---|---|
+| D1 | **Agreed.** Two locks: Gate A enables the dry run; the Gate C PR enables generation; the closure restores both. |
+| D2 | **Decided by the operator 2026-12-07: Option 1.** At most 2 retries, only after proven non-transmission. This is a declared exception to "disabled automatic retries". A.3.9 specifies the reviewers' condition, and the condition is satisfied when those tests pass in Gate A. |
+| D3 | **Agreed.** Request-body pin, plus a transport-bytes test (A.3.6). |
+| D4 | **Agreed as amended.** 25% headroom, enforced in code against Gate C's own recount. |
+| D5 | **Agreed.** "No evaluable output" is a run status, not a class. |
+| D6 | **Agreed as amended** (§2.3). |
+| D7 | **Decided by the operator 2026-12-07: none.** The operator checked the files and found that none of them holds the authored Pell × Tamsin design. Disclosure: on 2026-12-07 Claude saw a `git grep` excerpt the operator pasted. It showed the `README.md` dev-character roster line, and the Pell Dunmore and Tamsin Vey rows of `dev_data/prop001/CORRESPONDENCE.md`. Those rows are profile fields: properties, conditions, flags, limitations, visual traits, `derives_from`, proper nouns and exclusion candidates. All of that is packet content. Claude has opened no other file on the D7 list. |
+| D8 | **Decided by the operator 2026-12-07: Option B.** A defensible proposal is class 1 or 2. CREATIVE "no" is an annotation and never changes the class (§2.3). |
+
+## Part 8 — Assumptions remaining
+
+- **A1.** Opus 5.5 standard pricing is $4 / $20 per MTok, with no long-context surcharge. Claude and ChatGPT each checked this on 2026-12-06. It is re-checked on the run day (C.2.5).
+- **A2.** `max_tokens` bounds all output tokens, thinking included. To be confirmed in Gate A (A.3.12); Gate A stops if it cannot be confirmed.
+- **A3 (reworded, AC-09).** The count-tokens result is an estimate and is not guaranteed to equal billed input. The coded 25% headroom check reduces the risk of exceeding the estimated spending ceiling, but does not guarantee that every possible discrepancy is covered. Actual billed cost is recorded separately.
+- **A4.** Claude does not know the prepaid balance or the auto-reload state. C.2.7 checks both.
+- **A5.** No past chat or Project document visible to Claude contains evaluation-key content. This rests on the AUTH-021 (c) statement, to the operator's knowledge. The blind review's isolation (§2.6.1) reduces reliance on it.
+- **A6.** The packet and request-body bytes are the same on Windows and Linux checkouts. M2's packet pin matched on Windows. B.1.3 and C.2.4 confirm this.
+- **A7.** No interim change to REQ-001, the schema or the validator contract. Any such change would break the pin and stop the run.
+- **A8 (new, AC-02).** `http.client` sends the `body` bytes it receives unchanged. Tests prove which bytes reach `conn.request`; socket-level bytes are not tested.
+- **A9 (AC-04, B-03).** `-E -s -S -X pycache_prefix=<fresh empty folder>`, together with E1–E4 and `m3_env_check`, is sufficient interpreter isolation for a standard-library-only harness. Claude tested this offline on 2026-12-07 on Python 3.13:
+  - a stale `.pyc` planted in `__pycache__` was loaded under plain `python3` but not under `-X pycache_prefix=<empty folder>`;
+  - a sourceless `.pyc` was still importable, which is why E1 and `m3_env_check` reject sourceless modules.
+
+  Gate A repeats this (A.3.13) and CI tests it on 3.10 to 3.12. B.1.5 and C.2.3 apply it on the operator's machine.
+- **A11 (new).** The E2 check and the harness run, executed one after the other in the same session with the same fresh prefix folder, see the same compiled bytecode. Nothing writes into the prefix folder between them except Python itself.
+- **A10 (new, AC-06).** claude.ai incognito chats run without memory or past-chat retrieval. If that turns out not to hold, the substitute in §2.6.1 applies and is disclosed.
+
+## Part 9 — Deviations from existing protocols and earlier statements
+
+1. **Rates.** A separate M3-only rates object, not an update to the verified date on the shared rates. M2's values are unchanged.
+2. **Lock model.** AUTH-021 R4 has one lock. M3 now has two, plus a defined closure state. Each lift is a reviewed code change, as R4 requires.
+3. **Two execution PRs** (Gate A and Gate C), with the closure PR authorized separately.
+4. **Retries.** M2 protocol §6 allowed a retry after an HTTP error; the harness and this protocol never do. D2 Option 1 is a declared exception to "disabled automatic retries".
+5. **Headroom** is a new M3-only guard in the harness. M2's guard is unchanged.
+6. **Outcome classes.** The wording is unchanged. §2.3 adds assignment rules, under which class 3 is applied as "valid but not defensible". It also adds final classification authority and a separate run status.
+7. **Invented Bridge.** The AUTH-021 clause is word for word. §2.4 adds a hold on the reveal and a signed ruling.
+8. **Interpreter invocation.** The documented command `python -m proposer.m2_harness …` becomes `python -E -s -S -X "pycache_prefix=<fresh empty folder>" -m proposer.m2_harness …` for M3.
+9. **Sealing** is described as procedural and tamper-evident, not immutable.
+10. **Existing AUTH-021 tests.** Five assertions or tests in `test_m3_milestone.py` that pinned the committed M3 lock state are edited or moved under T-1 to T-5. AUTH-021 required those tests; their coverage moves into `test_m3_committed_state.py`, and none of AUTH-021's M2-equivalence tests changes.
+11. **Gate C records.** The single v3 "Gate C act" is split into a Gate C authorization, signed before the PR, and a Gate C execution record, signed immediately before the run.
+12. **New module.** `proposer/m3_env_check.py` is a new standard-library module. The harness does not import it.
+
+## Part 10 — Changes from v2, with traceability
+
+| Source | Finding | v3 change | Where |
+|---|---|---|---|
+| ChatGPT AC-01 | Wrong precondition reference | Already resolved in v2. The reference was renumbered to C.2.7 in v3. | Part 1 |
+| ChatGPT AC-02 | Exact transmitted bytes | Test on the body that `FakeConnection.request` received (hash + length). The implementer confirms that the provider passes the body through unchanged; stop if not. Assumption A8 added. Protocol and implementation identified by hash and commit. | A.3.6, A.5, A8, Part 1 |
+| ChatGPT AC-03 | Network permissions by stage | Stage table: Stage 1 has no push or PR; Stage 2 allows push and PR creation; merge is operator-only; no API endpoint at any stage; read-only access to public provider documentation for A2. | A.2, C.1.3 |
+| ChatGPT AC-04 | Untracked or ignored files, environment | `-E -s -S` invocation and environment check E1–E4 at Gates B and C. No deletion of existing files. | Part 1, B.1.5, B.2.3, C.2.3, C.3, A.3.13, A9 |
+| ChatGPT AC-05 | Response-model mismatch | Mismatch: no retry, no change to evidence or VALID, attribution claim suspended until a signed resolution. | §2.5 |
+| ChatGPT AC-06 | Reviewer isolation, custody wording | Incognito chat outside the Project, a disclosed substitute, disclosed limits; the reveal defined as the single narrow custody exception. | §2.6.1, §2.6.8, A10 |
+| ChatGPT AC-07 | Windows read-only is not immutability | Seal described as procedural and tamper-evident; second-location copy; manifest hash in the register. | §2.8(e), C.6 |
+| ChatGPT AC-08 | Restore both locks | The closure PR restores both locks, with a predeclared closure test text and lifecycle table. The reservation is untouched. | C.6 |
+| ChatGPT AC-09 | Token-count wording | A3 reworded as specified. | Part 8 |
+| ChatGPT R2 | Gate B re-verification before authorization and before execution | C.0 (before signing the act and the PR append) and C.2.2 (immediately before the run). All files hashed, not just names. | C.0, C.2.2, B.4 |
+| ChatGPT R4 | Stage 1 approval before Stage 2 | Written operator approval of the Stage 1 report is required before Stage 2, in Gate A and Gate C. | A.2, C.1.3 |
+| ChatGPT R5 | Signed Invented Bridge ruling | The ruling must be recorded, signed and hashed before anything that depends on it proceeds. | §2.4 |
+| ChatGPT D2 condition | Retry-boundary tests | 13 existing tests cited by name, plus new M3 equivalents and negative controls on `max_retries`. | A.3.8, A.3.9 |
+| Operator | D2 = Option 1 | Adopted. | §2.7, Part 1, Part 7 |
+| Operator | D7 = none | Recorded, with Claude's exposure disclosure. | Part 7 |
+| Operator | D8 = Option B | Adopted. Class 3 applied as "valid but not defensible". | §2.3, Part 7 |
+| Claude | Claude Code's checkout was stale (`origin/main` at `9d97dbe`) | A.0 starting-point check. | A.0, A.5 |
+| Claude | Lock state before Gate A | Lifecycle table. | C.6 |
+
+## Part 11 — Changes from v3, with traceability
+
+| Source | Finding | v4 change | Where |
+|---|---|---|---|
+| ChatGPT B-01 | The Gate C act and the PR depend on each other (circular) | Split into a **Gate C authorization**, signed before the PR, whose hash goes in the register; and a **Gate C execution record**, signed after the merge and the C.2 checks, whose hash goes in `--authorization-ref`. The register holds a run-command template. No new gate, and no new execution PR. | header, C.0a, C.1.1, C.2.8, C.3, §2.8(b) |
+| ChatGPT B-02 | Gate B verification refers to itself (circular); stop records not re-checked | Detached-signature rule. New **Gate B attestation** holding the Gate B record's hash. C.0 checks against the attestation and the Gate B record. C.2.2 checks every item, including stop records and E2 reports, against the merged register append. | Signatures rule, B.4, B.5, C.0, C.2.2 |
+| ChatGPT B-03 | Cached bytecode can run unreviewed code | `-X pycache_prefix=<fresh empty folder>` at Gates B and C, so existing `__pycache__` folders are bypassed. E1 rejects any `.pyc` outside `__pycache__`. New `proposer/m3_env_check.py` checks source-only imports, cached paths under the prefix, and the flags. Unit tests, a subprocess test in CI, and a planted-bytecode demonstration in Gate A. Claude reproduced the risk and the fix offline (A9). | Part 1, A.1.4, A.1.5, A.3.8, A.3.13, B.1.5, B.2.3, C.2.3, C.3, A9, A11 |
+| ChatGPT B-04 | Behavior tests inherit the execution lock | Every behavior test sets both locks explicitly. A.3.14 proves only `test_m3_committed_state.py` depends on the committed lock state, at Gate A, Gate C and closure states. | A.1.5, A.3.3–A.3.9, A.3.14 |
+| **Claude N-01 (new, blocking)** | **v3 said existing test files would be unedited. Five AUTH-021 tests in `test_m3_milestone.py` assert the committed M3 lock state or the M2-equal rates, and would fail under Gate A.** Found by reading the file at `a1bcb8d`: `test_values`, `test_the_committed_m3_configuration_stops_before_looking_at_its_root`, `test_milestone_m3_exits_2_on_the_lock_even_without_a_key`, the last line of `test_no_option_or_environment_variable_reaches_the_configuration`, and `M3TestCase.setUp`. Neither review of v3 caught it. | Predeclared edits T-1 to T-5. The committed-state test gains a CLI assertion (iv) at all three stages. | A.1.5, A.3.2, A.5, C.1.2, C.6, Part 9.10 |
+| ChatGPT optional | `repo_commit_sha` identity | The run record identifies the Gate C checkout. | Part 1 |
+| ChatGPT optional | Wording of the §2.4 hold | The hold applies while a judgment is unresolved. The marked record is preserved. | §2.4 |
+| ChatGPT optional | stderr may be unavailable | Record that it was unavailable. | §2.8(d) |
+| ChatGPT optional | Full diff review | Required in C.1.5. | C.1.5 |
+| ChatGPT optional | Wording of the D2 condition | Specified by A.3.9; satisfied when those tests pass. | Part 7 |
+| Claude optional | §2.8(a) was stricter than needed | Local fixes allowed with a signed note. Anything else still needs an amendment. | §2.8(a), §2.8(b) |
+| Claude optional | "In CI if practical" | Replaced by a required CI test (A.3.13). | A.3.13 |
+
+---
+
+### Operator statement (verbatim)
+
+> I, Kevin Brown, issue AUTH-022 from Draft v4 (SHA-256 1f6c530c9a46393045a3061634d20a33cdf808a4015299b902105949ccda1af1, 65,517 bytes) and sign Gate A only. Gate A authorizes Stage 1 local implementation as specified in Part 3. Stage 2 requires my separate written approval of the Stage 1 report; merge is my act. Gates B and C are not authorized. Decisions recorded: D2 Option 1, D7 none, D8 Option B. Granted at: 2026-12-07 13:32 America/New_York
+
+The entry text above is Draft v4 as approved, copied byte for byte from the draft file except that the single `[FILL at signature]` placeholder in the header block is filled with the time in the operator's statement.
+
+---
+
+### Implementation and verification record (Stage 1, local; written before any commit)
+
+Recorded 2026-12-07 23:12 -0500 (machine clock). This is the AUTH-022 Gate A Stage 1 record. Nothing is committed, pushed or opened. The PR URL,
+head SHA and CI results exist only after Stage 2 and are reported to the operator in chat, not committed back to the branch.
+
+- **Unsigned draft.** `AUTH-022_draft_v4.md`, 65,517 bytes, SHA-256 `1f6c530c9a46393045a3061634d20a33cdf808a4015299b902105949ccda1af1`, equal to
+  the operator's value. It was read, not modified, and still sits unchanged in the Downloads folder. The entry above is that file's text with only the
+  `Granted at` placeholder filled.
+- **A.0 starting point.** `git fetch origin` (authorized) was run. `origin/main` was `a1bcb8dff83565d7ebde5360b31b1dd8c069c3d0`, equal to local `main`.
+  Branch `auth-022-m3-2` was created from `origin/main` at that commit, before any edit. The tracked tree was clean; the two untracked scratch notes were left
+  alone. Python on this machine is 3.12.10, the only runtime installed; 3.10 and 3.11 were not run locally.
+- **Baseline.** The full suite on a clean `git archive` of `a1bcb8d`, outside the repository: 732 tests OK. The final working tree: 773 tests OK
+  (732, minus the two removed under T-3 and T-4, plus 43 new: 26 appended to `test_m3_milestone.py`, 1 in `test_m3_committed_state.py`, 16 in `test_m3_env_check.py`).
+
+#### Files (the register is excluded: its hash cannot be stated inside it and is in the operator report)
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `docs/imp_001_m3_measurement_protocol.md` (new) | 15,228 | `a43d05705a73ba1dc9fcd8579b113ee3a3112ecf5898cf6015e610806c5e28b4` |
+| `proposer/m2_config.py` | 8,980 | `7c79fa9d4a784572f4961f06ae636163b2033eee3570b92f9b2a4e302b5bc224` |
+| `proposer/m2_harness.py` | 23,078 | `e929671729b43207f53ae984815a11cc205ff97cbe8e9a701c7e6a6f4df50394` |
+| `proposer/m3_env_check.py` (new) | 5,875 | `d0d730c1336131cb8dcce45f6bead9dc970e4ce360719956e0f050c7144b8dcd` |
+| `proposer/tests/test_m3_milestone.py` | 48,910 | `0c5d152dba719827eb4ca907bb8442c3e9c2d046fb959095ab8e633c855ee643` |
+| `proposer/tests/test_m3_committed_state.py` (new) | 3,201 | `e0bafbff311c357baea6b1ca30e036f251faad0fe484ec984691744e8aab770c` |
+| `proposer/tests/test_m3_env_check.py` (new) | 7,137 | `da216147154afafbf640a1c319cfd0487302b344d0856fa93903233906fccf63` |
+
+The protocol file is lines 94 to 273 of the draft, byte for byte (checked by script). The protected files (`m2_validate.py`, `m2_request.py`,
+`m2_provider.py`, `m2_evidence.py`, `packet.py`, `proposer/inputs/`, `dev_data/`, `docs/imp_001_m2_measurement_protocol.md`, `fusion_synthesis/`,
+`fusion_engine/`, `fusion_viewer/`, `server.py`, `dashboard.html`) show an empty `git diff` against `a1bcb8d`.
+
+#### Evidence for A.3, numbered to match
+
+1. **M2 equivalence.** Every AUTH-021 M2-equivalence test passes unedited. The only edits to existing tests are T-1 to T-5. `COMMITTED_RATES` is untouched
+   (`verified_on = 2026-11-15`). `test_the_m2_dry_run_report_gains_no_keys` and `test_m2_records_gain_no_keys` (existing) and
+   `test_m2_dry_runs_and_reservations_gain_no_new_keys` (new) show that M2 dry-run reports, reservations and run records gain no `input_headroom` key and no
+   `request_body_sha256_matches_expected` key.
+2. **Committed-state test.** `test_m3_committed_state.py` holds one function, `test_m3_committed_lock_state`, asserting (i) to (iv) as written. It patches
+   `verify_root` and `_store` and asserts they are never called, so it cannot touch the real evidence root. The CLI messages are "generation-locked" for `run`
+   and "no API key" for `dry-run`, both exit 2, with `ANTHROPIC_API_KEY` removed from the process environment for the call.
+3. **Generation lock.** `GenerationLockTests.test_run_stops_on_the_generation_lock_before_anything_else` (with and without a key; `verify_root` and `_prepare` never
+   called; zero connections and files) and `test_the_generation_lock_is_reported_ahead_of_the_execution_lock`. The lock is `run()`'s first statement
+   (`proposer/m2_harness.py:207`).
+4. **Dry run unaffected.** `DryRunUnderTheGenerationLock.test_the_dry_run_report_carries_the_m3_pins_and_headroom`: one `M3_DRYRUN_*.json` with
+   `cost_report.rates_verified_on = 2026-12-06`, `packet_sha256_matches_expected`, `request_body_sha256_matches_expected` and `input_headroom.passed` all true.
+5. **Request-body pin.** `RequestBodyPin.test_a_one_byte_different_body_stops_before_the_token_count` (a body one token ceiling different, and a pin differing in
+   its last digit): `HarnessStop`, zero connections, no file. The check is at `proposer/m2_harness.py:225`, before the count.
+6. **Transport bytes.** `TransportBytes.test_the_bytes_handed_to_the_transport_are_the_pinned_bytes`: the single generation request's `body` as recorded by
+   `FakeConnection.request` hashes to the pin and is 51,187 bytes; the count request body equals `bundle.count_bytes`; the reservation's `request_body_sha256` and
+   `M3_REQUEST_BODY.json` both equal the pin. **Reading of `transmit()` at this tree:** `run()` passes `bundle.generation_bytes` to `send_generation`
+   (`proposer/m2_harness.py:276`); `send_generation(cfg, body, ...)` passes `body` to `transmit(cfg, cfg.messages_path, body, ...)` (`proposer/m2_provider.py:230`);
+   `transmit` calls `conn.request("POST", path, body=body, headers=headers)` (`proposer/m2_provider.py:177`) with no change to `body`. Claude's reading at `a1bcb8d` is confirmed. No provider change was needed or made.
+7. **Headroom.** `InputHeadroom`: 144,000 passes and the reservation records `input_headroom` (factor `1.25`, counted 144000, bound equal to 2, cap `2.00`, passed true);
+   144,001 raises `HarnessStop` after the count (one connection, a count request only) with no reservation and no file; 180,000 passes `cost_report`
+   (`generation_permitted` true) and fails headroom with `HarnessStop`, not `SpendGuardError`. A source-order test fixes the headroom call between
+   `enforce_spend_guard(report)` and `store.reserve(`.
+8. **Negative controls.** Each change was made alone in a temporary copy outside the repository, by an exact-match edit that had to apply once; the unmutated
+   copy passed before and after (283 tests in `proposer/tests`). Results (failing tests, class names abbreviated):
+
+   | Change | Result | Failing tests |
+   |---|---|---|
+   | generation lock removed | detected | `CommittedM3LockState.test_m3_committed_lock_state`; `GenerationLockTests.test_run_stops_on_the_generation_lock_before_anything_else`; `GenerationLockTests.test_the_generation_lock_is_reported_ahead_of_the_execution_lock` |
+   | lock moved after the key check | detected | the same three |
+   | lock applied to `dry_run()` | detected | `CommittedM3LockState.test_m3_committed_lock_state`; `GenerationLockTests.test_dry_run_does_not_consult_the_generation_lock`; three `DryRunUnderTheGenerationLock` tests |
+   | request-body check removed | detected | `RequestBodyPin.test_a_one_byte_different_body_stops_before_the_token_count` |
+   | headroom check removed | detected | `InputHeadroom.test_144001_tokens_stops_after_the_count_and_before_the_reservation`; `InputHeadroom.test_180000_tokens_passes_the_existing_guard_and_fails_headroom` |
+   | headroom check moved after `store.reserve` | detected | the same two |
+   | M3 rates pointed at `COMMITTED_RATES` | detected | `M3Config.test_values`; `CommittedM3LockState.test_m3_committed_lock_state`; `DryRunUnderTheGenerationLock.test_the_dry_run_report_carries_the_m3_pins_and_headroom` |
+   | `execution_locked` left `True` | detected | `CommittedM3LockState.test_m3_committed_lock_state` (the only one, as intended) |
+   | M3 `max_retries` 0 | detected | seven, including `M3RetryBoundaries.test_the_committed_m3_retry_setting_is_two` and `M3RetryBoundaries.test_three_connect_failures_exhaust_the_retries_and_block_a_second_invocation` |
+   | M3 `max_retries` 3 | detected | five, including the same two |
+   | `m3_env_check` accepts a sourceless module | detected | `PureChecks.test_a_sourceless_pyc_fails`; `PureChecks.test_a_sourceless_loader_on_a_py_path_fails` |
+   | `m3_env_check` accepts a module outside the repository | detected | `PureChecks.test_a_module_outside_the_repository_fails` |
+   | `m3_env_check` accepts a `__cached__` path outside the prefix | detected | `PureChecks.test_a_cached_path_outside_the_prefix_fails`; `PureChecks.test_a_cached_path_is_refused_when_there_is_no_prefix` |
+   | behavior tests inherit `generation_locked` from the committed config | detected | 40 failures and errors across `ContractDispatch`, `InputHeadroom`, `M3RetryBoundaries`, `RequestBodyPin`, `IsolationTests`, `MalformedSuccessorOutput`, `UnknownContract` |
+   | behavior tests inherit `execution_locked` from the committed config | **not detected by direct removal at the Gate A state** | the committed `execution_locked` is already `False`, so inheriting it changes nothing. A.3.8 prescribes this check as flipping each committed lock in a temporary copy: see item 14 |
+   | transport body altered by one byte after hashing | detected | `TransportBytes.test_the_bytes_handed_to_the_transport_are_the_pinned_bytes`; `HappyPathTests.test_a_valid_proposal_is_recorded_completely_and_the_three_verdicts_stay_separate` |
+
+9. **M3 retry boundaries.** The 13 cited M2-config tests (9 in `test_m2_provider.py`, 4 in `test_m2_harness.py`) pass; neither file was edited. The M3 equivalents are in
+   `M3RetryBoundaries`: three connect failures give `NO_OUTPUT_PRE_TRANSMISSION_EXHAUSTED` with 1 count connection plus 3 attempts, no generation request, a reservation present, and a second
+   invocation stopped by `ReservationExists` with no connection; one connect failure then success gives one generation request; six post-transmission failure modes each give one
+   generation request and `AMBIGUOUS`; HTTP 400, 429, 500 and 529 each give one request and `HTTP_ERROR`; the attempt-log files for attempt n exist when the connection for attempt n+1 is made.
+10. **No overrides.** `NoOverridesOfTheAuth022Settings`: thirteen candidate options are rejected by the parser on both subcommands; eight environment variables leave the resolved configuration
+    identical to `COMMITTED_M3_CONFIG` with pin, factor and `max_retries` unchanged; no `run`/`dry_run` parameter name contains a lock, headroom, sha256, retries, rates or pin word; the configuration is frozen.
+11. **Hashes** (recomputed offline on 2026-12-07 with the unmodified `build_packet` and `build_request`; no network): packet `d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d`;
+    system prompt `80361f93c11ac4ad3d15e16eb90fbf1e55e8e83f3d0e780d4a89c38061bb0210`; generation request body `0dc07145c4cbd2cac85c675a4c10d0227d91e5ff1a6d05be851e9fa11c68e22f`, 51,187 bytes.
+    All three equal Part 1. The count-tokens body is 51,154 bytes. Command: `python -B -c "from pathlib import Path; from proposer import m2_harness as h; from proposer.m2_config import COMMITTED_M3_CONFIG as c; p,b,m=h._prepare(c,c.pair,Path('.').resolve()); print(b.packet_sha256_recomputed, b.system_prompt_sha256, b.generation_sha256, len(b.generation_bytes))"`, run from the repository root.
+12. **A2 confirmed, read 2026-12-07.** `https://platform.claude.com/docs/en/build-with-claude/extended-thinking`: "Thinking tokens count toward the `max_tokens` limit for the turn" and "`max_tokens`
+    remains the hard ceiling on total output". The URL `https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking` served the page whose canonical address is
+    `https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost`: "`max_tokens` is a hard cap on total output for the request, thinking and response text combined. Claude never
+    generates past it." and, under pricing, "Tokens Claude uses while thinking (billed as output tokens)". The pages were read through a web-fetch helper agent; the quotes are as it returned them and were not re-read by the implementer directly.
+13. **Bytecode and interpreter control.** On this machine `python -E -s -S -X "pycache_prefix=<new empty folder>" -m proposer.m3_env_check` exits 0 (`ok` true, no problems, 146 standard-library modules, 14 repository modules, every `__cached__` under the prefix)
+    and `... -m proposer.m2_harness --help` exits 0. `test_m3_env_check.py` includes the subprocess test (CI on 3.10 to 3.12 is the confirmation for the other versions).
+    **Planted-bytecode demonstration**, in a temporary copy of the repository only: a `.pyc` of `proposer/m2_config.py` was compiled into the copy's `__pycache__`, then the source was changed to say
+    `HARNESS_VERSION = "imp-001-m2-harness/9.9.9"` with the same size and modification time, so the stale bytecode still looked fresh. Plain `python` imported it and printed `imp-001-m2-harness/1.0.0` (from the planted `.pyc`); with
+    `-E -s -S -X pycache_prefix=<empty folder>` it printed `imp-001-m2-harness/9.9.9` (from source). Then `proposer/packet.py` in the copy was replaced by a sourceless `proposer/packet.pyc`: it imports
+    under plain isolation flags (loader `SourcelessFileLoader`), and `m3_env_check` exits 1, reporting that the file is not a `.py` source file, that the loader is not a source loader and that the cached path is not under the prefix.
+    The demonstration behaved as A.3.13 states.
+14. **Committed-state independence.** In a temporary copy, with `test_m3_committed_state.py` set aside, the suite (772 tests) passes with the committed locks at Gate A (`False`, `True`), Gate C (`False`, `False`) and closure (`True`, `True`).
+    With the file present, Gate A passes (773), and at Gate C and closure the only failure is `CommittedM3LockState.test_m3_committed_lock_state`.
+15. **Register.** The append starts at the byte after the last byte of `a1bcb8d`'s register; the prefix is byte-identical, LF only, with a trailing newline (verified by script after this record was written; see the operator report).
+16. **CI.** Not run: Stage 1 has no push. The suite passed locally on Python 3.12.10 only.
+
+#### Network and scope
+
+- Network used: `git fetch origin`; read-only GitHub metadata (`gh pr view 28`, `gh pr checks 28`, `gh run view 47606965392`, `gh run view 47608614645`, `gh run list --branch main`); read-only HTTPS reads of the two provider documentation pages above.
+  No `api.anthropic.com` request of any kind was made, and no test can reach the network (each blocks sockets). `ANTHROPIC_API_KEY` was not set or used by the implementer; the inherited shell environment already held a value for it, and every test that reaches the CLI removes it from the process environment first.
+- Not touched: `C:\Users\User\WorldCraft-Evidence\`, `C:\Users\User\Desktop\m2-review-pack\`, the evaluation key, M2 evidence. The two untracked scratch notes are untouched.
+- Closure values (A.4) and the commands that gave them: `gh pr view 28 --json number,state,mergedAt,mergeCommit,headRefOid` (merge commit `a1bcb8d`, merged 2026-12-06T04:31:13Z, head `332669d…`), `gh run view 47606965392` and `gh run view 47608614645` (conclusions of all three Python jobs), all read 2026-12-07; the 732-test count is from the suite run on the clean archive described above.
+
+#### Implementation choices for review
+
+- The generation-lock stop message reads "… is generation-locked in its committed configuration …", mirroring the AUTH-021 execution-lock message.
+- The `input_headroom` object has the keys `factor`, `counted_input_tokens`, `bound_usd`, `cap_usd` and `passed`. It is added to the M3 reservation and dry-run report only when `input_token_headroom_factor` is set.
+- `dry_run()` records the request-body comparison and the headroom result and does not stop on either, as A.1.3 specifies; `run()` stops on both.
+- New exports from `m2_config.py`: `M3_RATES` and `EXPECTED_M3_REQUEST_BODY_SHA256`. The module docstring of `m2_harness.py` and the `--milestone` help text were updated to describe the generation lock.
+- `m3_env_check` also rejects a standard-library name loaded from inside the repository (a shadow), a pycache prefix inside the repository, and any load of `site`, `sitecustomize` or `usercustomize`. These go slightly beyond the A.1.4 list and are covered by tests.
+- The AUTH-022 entry above keeps the draft's own top-level heading and `Part` headings unchanged, so they sit one level above the register's other `##` entries.
+- Stage 1 stops here. Stage 2 needs the operator's written approval of this report.
+
+Correction (operator-directed, before commit): Granted at corrected from 01:32 to 13:32 America/New_York; the operator mistyped the hour when signing.

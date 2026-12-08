@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import inspect
 import io
 import os
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -23,6 +25,7 @@ from proposer import m2_config, m2_evidence, m2_harness
 from proposer.m2_config import COMMITTED_CONFIG, COMMITTED_CONFIGS, COMMITTED_M3_CONFIG, EXPECTED_PACKET_SHA256, roots_overlap
 from proposer.m2_evidence import (EvidenceError, EvidenceStore, ForeignMilestoneArtifacts, RESERVATION_NAME, ReservationExists)
 from proposer.m2_harness import BILLING_ADDENDUM, HarnessStop, RUN_RECORD, dry_run, run
+from proposer.m2_request import SpendGuardError, cost_report
 from proposer.m2_validate import CONTRACT_LEGACY, CONTRACT_V2, CONTRACTS
 from proposer.packet import REPO_ROOT
 from proposer.tests.m2_support import (FAKE_KEY, FakeFactory, M2TestCase, VERIFIED_RATES, count_ok, gen_ok, load_cards,
@@ -45,7 +48,7 @@ class M3TestCase(M2TestCase):
     def setUp(self):
         super().setUp()
         self.m3 = dataclasses.replace(COMMITTED_M3_CONFIG, evidence_root=self.root, rates=VERIFIED_RATES,
-                                      retry_delay_seconds=0.0, execution_locked=False)
+                                      retry_delay_seconds=0.0, execution_locked=False, generation_locked=False)
         self.cards3 = load_cards(*M3_PAIR)
 
     def run3(self, text, cfg=None, stop="end_turn", **gen):
@@ -99,12 +102,15 @@ class M3Config(unittest.TestCase):
         self.assertEqual(c.contract, CONTRACT_V2)
         self.assertEqual(c.evidence_root, M3_ROOT)
         self.assertEqual(c.pair, M3_PAIR)
-        self.assertTrue(c.execution_locked)
         self.assertTrue(c.record_milestone_identity)
-        for name in ("model", "max_tokens", "thinking_type", "spend_cap_usd", "prepaid_backstop_usd", "rates", "max_retries",
+        for name in ("model", "max_tokens", "thinking_type", "spend_cap_usd", "prepaid_backstop_usd", "max_retries",
                      "retry_delay_seconds", "connect_timeout_seconds", "read_timeout_seconds", "api_host", "api_version",
                      "messages_path", "count_tokens_path", "recorded_request_headers"):
             self.assertEqual(getattr(c, name), getattr(m2, name), name)
+        self.assertEqual((c.rates.input_per_mtok, c.rates.output_per_mtok, c.rates.source),
+                         (m2.rates.input_per_mtok, m2.rates.output_per_mtok, m2.rates.source))
+        self.assertEqual(c.rates.verified_on, "2026-12-06")
+        self.assertIs(c.rates.verified, True)
 
     def test_the_pinned_packet_hash_is_what_the_unmodified_packet_builder_produces(self):
         self.assertEqual(COMMITTED_M3_CONFIG.expected_packet_sha256, M3_PACKET_SHA256)
@@ -135,14 +141,6 @@ class LockTests(M3TestCase):
                     self.assertNotIn("no API key", str(ctx.exception))
                     self.assertEqual((factory.connect_attempts, factory.created, factory.requests), (0, 0, []))
                     self.assertEqual(self.files(), [])
-
-    def test_the_committed_m3_configuration_stops_before_looking_at_its_root(self):
-        for fn, kw in ((dry_run, {}), (run, {"authorization_ref": "T"})):
-            factory = FakeFactory()
-            with self.assertRaises(HarnessStop) as ctx:
-                fn(COMMITTED_M3_CONFIG, api_key=FAKE_KEY, connection_factory=factory, **kw)
-            self.assertIn("lock", str(ctx.exception).lower())
-            self.assertEqual(factory.created, 0)
 
     def test_a_locked_stop_precedes_the_token_count(self):
         factory = FakeFactory(count_ok())
@@ -473,13 +471,6 @@ class SelectionTests(unittest.TestCase):
         self.assertIs(self.resolved(["dry-run", "--milestone", "m3"]), COMMITTED_M3_CONFIG)
         self.assertIs(self.resolved(["run", "--authorization-ref", "T", "--milestone", "m3"]), COMMITTED_M3_CONFIG)
 
-    def test_milestone_m3_exits_2_on_the_lock_even_without_a_key(self):
-        for argv in (["dry-run", "--milestone", "m3"], ["run", "--authorization-ref", "T", "--milestone", "m3"]):
-            code, err = self.main(argv)
-            self.assertEqual(code, 2)
-            self.assertIn("lock", err.lower())
-            self.assertNotIn("no API key", err)
-
     def test_the_default_still_reports_a_missing_key(self):
         code, err = self.main(["dry-run"])
         self.assertEqual(code, 2)
@@ -505,7 +496,6 @@ class SelectionTests(unittest.TestCase):
         self.assertIs(self.resolved(["dry-run", "--milestone", "m3"], env), COMMITTED_M3_CONFIG)
         self.assertEqual(inspect.getsource(m2_harness).count("os.environ"), 1)
         self.assertEqual(COMMITTED_M3_CONFIG.evidence_root, M3_ROOT)
-        self.assertTrue(COMMITTED_M3_CONFIG.execution_locked)
 
 
 # --- criterion 17: no new deletion or rename calls ----------------------------------------
@@ -519,6 +509,316 @@ class NoDeletionCalls(unittest.TestCase):
                     continue
                 self.assertNotIn(forbidden, text, f"{module} contains {forbidden}")
         self.assertEqual(Path(REPO_ROOT, "proposer", "m2_evidence.py").read_text(encoding="utf-8").count("os.unlink("), 1)
+
+
+# --- AUTH-022 Gate A: generation lock, request-body pin, headroom, retry boundaries ----------
+# Every behavior test below sets both locks explicitly; only test_m3_committed_state.py reads the committed lock state.
+
+M3_REQUEST_BODY_SHA256 = "0dc07145c4cbd2cac85c675a4c10d0227d91e5ff1a6d05be851e9fa11c68e22f"
+M3_REQUEST_BODY_BYTES = 51187
+
+
+def other_hex_digit(sha: str) -> str:
+    return sha[:-1] + ("0" if sha[-1] != "0" else "1")
+
+
+class ObservingFactory(FakeFactory):
+    """Records which files existed in the evidence root each time a connection was requested."""
+
+    def __init__(self, root, *plans):
+        super().__init__(*plans)
+        self.root, self.listings = root, []
+
+    def __call__(self, host, timeout):
+        self.listings.append(sorted(os.listdir(self.root)))
+        return super().__call__(host, timeout)
+
+
+class GenerationLockTests(M3TestCase):
+    def gen_locked(self, execution_locked=False):
+        return dataclasses.replace(self.m3, execution_locked=execution_locked, generation_locked=True)
+
+    def test_run_stops_on_the_generation_lock_before_anything_else(self):
+        for key in (FAKE_KEY, ""):
+            factory = FakeFactory(count_ok())
+            with self.subTest(key=bool(key)), \
+                    mock.patch.object(m2_harness, "verify_root") as verify, mock.patch.object(m2_harness, "_prepare") as prepare:
+                with self.assertRaises(HarnessStop) as ctx:
+                    run(self.gen_locked(), api_key=key, authorization_ref="T", connection_factory=factory, git_info_fn=lambda r: {})
+                self.assertIn("generation-locked", str(ctx.exception))
+                self.assertNotIn("no API key", str(ctx.exception))
+                self.assertEqual((factory.connect_attempts, factory.created, factory.requests), (0, 0, []))
+                self.assertEqual(self.files(), [])
+                verify.assert_not_called()
+                prepare.assert_not_called()
+
+    def test_the_generation_lock_is_reported_ahead_of_the_execution_lock(self):
+        with self.assertRaises(HarnessStop) as ctx:
+            run(self.gen_locked(execution_locked=True), api_key=FAKE_KEY, authorization_ref="T", connection_factory=FakeFactory())
+        self.assertIn("generation-locked", str(ctx.exception))
+
+    def test_an_execution_lock_alone_still_stops_run_and_dry_run(self):
+        cfg = dataclasses.replace(self.m3, execution_locked=True, generation_locked=False)
+        for fn, kw in ((dry_run, {}), (run, {"authorization_ref": "T"})):
+            with self.subTest(fn=fn.__name__), self.assertRaises(HarnessStop) as ctx:
+                fn(cfg, api_key=FAKE_KEY, connection_factory=FakeFactory(), **kw)
+            self.assertIn("execution-locked", str(ctx.exception))
+
+    def test_dry_run_does_not_consult_the_generation_lock(self):
+        factory = FakeFactory(count_ok())
+        report = dry_run(self.gen_locked(), api_key=FAKE_KEY, connection_factory=factory, git_info_fn=lambda r: {})
+        self.assertEqual(report["status"], "COMPLETE")
+        self.assertEqual((factory.created, factory.paths(), factory.generation_requests()), (1, [m2_config.COMMITTED_CONFIG.count_tokens_path], []))
+
+
+class DryRunUnderTheGenerationLock(M3TestCase):
+    def committed_dry_run_cfg(self):
+        return dataclasses.replace(COMMITTED_M3_CONFIG, evidence_root=self.root, execution_locked=False, generation_locked=True)
+
+    def test_the_dry_run_report_carries_the_m3_pins_and_headroom(self):
+        factory = FakeFactory(count_ok(15000))
+        report = dry_run(self.committed_dry_run_cfg(), api_key=FAKE_KEY, connection_factory=factory, git_info_fn=lambda r: {})
+        names = self.files()
+        self.assertEqual(len(names), 1)
+        self.assertTrue(names[0].startswith("M3_DRYRUN_"))
+        saved = self.read_json(names[0])
+        self.assertEqual(saved["status"], "COMPLETE")
+        self.assertIs(saved["generation_request_sent"], False)
+        self.assertEqual(saved["cost_report"]["rates_verified_on"], "2026-12-06")
+        self.assertIs(saved["packet_sha256_matches_expected"], True)
+        self.assertIs(saved["request_body_sha256_matches_expected"], True)
+        self.assertEqual(saved["request_body_sha256"], M3_REQUEST_BODY_SHA256)
+        self.assertIs(saved["input_headroom"]["passed"], True)
+        self.assertEqual((saved["input_headroom"]["factor"], saved["input_headroom"]["counted_input_tokens"],
+                          saved["input_headroom"]["cap_usd"]), ("1.25", 15000, "2.00"))
+        self.assertEqual(report["report_file"], names[0])
+        self.assertEqual((factory.created, factory.generation_requests()), (1, []))
+
+    def test_a_changed_pin_is_recorded_as_false_and_the_dry_run_still_completes(self):
+        cfg = dataclasses.replace(self.committed_dry_run_cfg(), expected_request_body_sha256=other_hex_digit(M3_REQUEST_BODY_SHA256))
+        report = dry_run(cfg, api_key=FAKE_KEY, connection_factory=FakeFactory(count_ok()), git_info_fn=lambda r: {})
+        self.assertIs(report["request_body_sha256_matches_expected"], False)
+        self.assertEqual(report["status"], "COMPLETE")
+
+    def test_a_dry_run_over_the_headroom_reports_passed_false(self):
+        report = dry_run(self.committed_dry_run_cfg(), api_key=FAKE_KEY, connection_factory=FakeFactory(count_ok(150000)),
+                         git_info_fn=lambda r: {})
+        self.assertIs(report["cost_report"]["within_cap"], True)
+        self.assertIs(report["input_headroom"]["passed"], False)
+
+    def test_m2_dry_runs_and_reservations_gain_no_new_keys(self):
+        report = dry_run(self.cfg, api_key=FAKE_KEY, connection_factory=FakeFactory(count_ok()), git_info_fn=lambda r: {})
+        self.assertNotIn("request_body_sha256_matches_expected", report)
+        self.assertNotIn("input_headroom", report)
+        a, b = load_cards()
+        os.unlink(os.path.join(self.root, report["report_file"]))
+        run(self.cfg, **self.run_kwargs(FakeFactory(count_ok(), gen_ok(no_fusion_text(a, b)))))
+        self.assertNotIn("input_headroom", self.read_json("M2_RESERVATION.json"))
+        self.assertNotIn("request_body_sha256_matches_expected", self.read_json("M2_RUN_RECORD.json"))
+
+
+class RequestBodyPin(M3TestCase):
+    def test_a_one_byte_different_body_stops_before_the_token_count(self):
+        for label, cfg in (("body", dataclasses.replace(self.m3, max_tokens=self.m3.max_tokens - 1)),
+                           ("pin", dataclasses.replace(self.m3, expected_request_body_sha256=other_hex_digit(M3_REQUEST_BODY_SHA256)))):
+            factory = FakeFactory(count_ok(), gen_ok())
+            with self.subTest(label), self.assertRaises(HarnessStop) as ctx:
+                run(cfg, **self.run_kwargs(factory))
+            self.assertIn("request_body_sha256", str(ctx.exception))
+            self.assertEqual((factory.connect_attempts, factory.created, factory.requests), (0, 0, []))
+            self.assertEqual(self.files(), [])
+
+    def test_the_committed_pin_is_the_hash_of_the_request_the_unmodified_builder_produces(self):
+        self.assertEqual(COMMITTED_M3_CONFIG.expected_request_body_sha256, M3_REQUEST_BODY_SHA256)
+        bundle = m2_harness._prepare(COMMITTED_M3_CONFIG, M3_PAIR, Path(REPO_ROOT))[1]
+        self.assertEqual((bundle.generation_sha256, len(bundle.generation_bytes)), (M3_REQUEST_BODY_SHA256, M3_REQUEST_BODY_BYTES))
+
+
+class TransportBytes(M3TestCase):
+    def test_the_bytes_handed_to_the_transport_are_the_pinned_bytes(self):
+        cfg = dataclasses.replace(COMMITTED_M3_CONFIG, evidence_root=self.root, retry_delay_seconds=0.0,
+                                  execution_locked=False, generation_locked=False)
+        factory = FakeFactory(count_ok(), gen_ok(multiline_no_fusion(*self.cards3)))
+        out = run(cfg, **self.run_kwargs(factory))
+        self.assertEqual(out["status"], "COMPLETE")
+        bundle = m2_harness._prepare(cfg, M3_PAIR, Path(REPO_ROOT))[1]
+        generation = factory.generation_requests()
+        self.assertEqual(len(generation), 1)
+        body = generation[0]["body"]
+        self.assertEqual((hashlib.sha256(body).hexdigest(), len(body)), (M3_REQUEST_BODY_SHA256, M3_REQUEST_BODY_BYTES))
+        counts = [r for r in factory.requests if r["path"] == cfg.count_tokens_path]
+        self.assertEqual(len(counts), 1)
+        self.assertEqual(counts[0]["body"], bundle.count_bytes)
+        self.assertEqual(self.read_json("M3_RESERVATION.json")["request_body_sha256"], M3_REQUEST_BODY_SHA256)
+        self.assertEqual(hashlib.sha256(Path(self.root, "M3_REQUEST_BODY.json").read_bytes()).hexdigest(), M3_REQUEST_BODY_SHA256)
+        self.assertEqual(Path(self.root, "M3_REQUEST_BODY.json").read_bytes(), body)
+
+    def test_a_body_altered_by_one_byte_after_hashing_would_be_seen(self):
+        """The same assertions, applied to a transport that alters the body, fail: the check is not vacuous."""
+        cfg = dataclasses.replace(COMMITTED_M3_CONFIG, evidence_root=self.root, retry_delay_seconds=0.0,
+                                  execution_locked=False, generation_locked=False)
+        real = m2_harness.send_generation
+
+        def altered(c, body, *a, **kw):
+            return real(c, body[:-1] + (b" " if body[-1:] != b" " else b"\n"), *a, **kw)
+
+        factory = FakeFactory(count_ok(), gen_ok(multiline_no_fusion(*self.cards3)))
+        with mock.patch.object(m2_harness, "send_generation", altered):
+            run(cfg, **self.run_kwargs(factory))
+        self.assertNotEqual(hashlib.sha256(factory.generation_requests()[0]["body"]).hexdigest(), M3_REQUEST_BODY_SHA256)
+
+
+class InputHeadroom(M3TestCase):
+    def run_with(self, tokens):
+        factory = FakeFactory(count_ok(tokens), gen_ok(multiline_no_fusion(*self.cards3), input_tokens=tokens))
+        return factory, run(self.m3, **self.run_kwargs(factory))
+
+    def test_144000_tokens_passes_and_is_recorded(self):
+        factory, out = self.run_with(144000)
+        self.assertEqual(out["status"], "COMPLETE")
+        h = self.read_json("M3_RESERVATION.json")["input_headroom"]
+        self.assertEqual((h["passed"], h["factor"], h["counted_input_tokens"], h["cap_usd"]), (True, "1.25", 144000, "2.00"))
+        self.assertEqual(Decimal(h["bound_usd"]), Decimal("2"))
+        self.assertEqual(len(factory.generation_requests()), 1)
+
+    def test_144001_tokens_stops_after_the_count_and_before_the_reservation(self):
+        factory = FakeFactory(count_ok(144001), gen_ok())
+        with self.assertRaises(HarnessStop) as ctx:
+            run(self.m3, **self.run_kwargs(factory))
+        self.assertIn("headroom", str(ctx.exception))
+        self.assertEqual((factory.created, factory.paths(), factory.generation_requests()), (1, [self.m3.count_tokens_path], []))
+        self.assertNotIn("M3_RESERVATION.json", self.files())
+        self.assertEqual(self.files(), [])
+
+    def test_180000_tokens_passes_the_existing_guard_and_fails_headroom(self):
+        report = cost_report(180000, self.m3.max_tokens, self.m3.rates, self.m3.spend_cap_usd)
+        self.assertIs(report["generation_permitted"], True)
+        factory = FakeFactory(count_ok(180000), gen_ok())
+        with self.assertRaises(HarnessStop) as ctx:
+            run(self.m3, **self.run_kwargs(factory))
+        self.assertNotIsInstance(ctx.exception, SpendGuardError)
+        self.assertIn("headroom", str(ctx.exception))
+        self.assertEqual((factory.generation_requests(), self.files()), ([], []))
+
+    def test_the_headroom_check_precedes_the_reservation_in_the_source(self):
+        source = inspect.getsource(run)
+        self.assertLess(source.index("_input_headroom("), source.index("store.reserve("))
+        self.assertLess(source.index("enforce_spend_guard(report)"), source.index("_input_headroom("))
+
+    def test_a_configuration_without_a_factor_is_unchanged(self):
+        factory = FakeFactory(count_ok(180000), gen_ok(multiline_no_fusion(*self.cards3)))
+        out = run(dataclasses.replace(self.m3, input_token_headroom_factor=None), **self.run_kwargs(factory))
+        self.assertEqual(out["status"], "COMPLETE")
+        self.assertNotIn("input_headroom", self.read_json("M3_RESERVATION.json"))
+
+
+class M3RetryBoundaries(M3TestCase):
+    """The D2 condition: the M2-config retry tests are cited unedited; these are their M3 equivalents."""
+
+    def fresh_cfg(self, label):
+        root = os.path.join(self.tmp, f"evidence_{label}")
+        os.mkdir(root)
+        return dataclasses.replace(self.m3, evidence_root=root), root
+
+    def test_the_committed_m3_retry_setting_is_two(self):
+        self.assertEqual(COMMITTED_M3_CONFIG.max_retries, 2)
+        self.assertEqual(self.m3.max_retries, 2)
+
+    def test_three_connect_failures_exhaust_the_retries_and_block_a_second_invocation(self):
+        plans = [{"connect_error": OSError("dns")}, {"connect_error": OSError("refused")}, {"connect_error": OSError("tls")}]
+        factory = FakeFactory(count_ok(), *plans)             # a fourth generation connection would raise AssertionError
+        out = run(self.m3, **self.run_kwargs(factory))
+        self.assertEqual(out["status"], "NO_OUTPUT_PRE_TRANSMISSION_EXHAUSTED")
+        self.assertEqual(factory.connect_attempts, 1 + 3)
+        self.assertEqual(factory.generation_requests(), [])
+        self.assertIn("M3_RESERVATION.json", self.files())
+        self.assertNotIn("M3_RESPONSE.raw", self.files())
+        again = FakeFactory(count_ok(), gen_ok())
+        with self.assertRaises(ReservationExists):
+            run(self.m3, **self.run_kwargs(again))
+        self.assertEqual(again.created, 0)
+
+    def test_one_connect_failure_then_success_sends_exactly_one_generation_request(self):
+        factory = ObservingFactory(self.root, count_ok(), {"connect_error": ConnectionResetError("reset")},
+                                   gen_ok(multiline_no_fusion(*self.cards3)))
+        out = run(self.m3, **self.run_kwargs(factory))
+        self.assertEqual(out["status"], "COMPLETE")
+        self.assertEqual(len(factory.generation_requests()), 1)
+        retry_listing = factory.listings[2]                   # the connection made for the second attempt
+        self.assertIn("M3_ATTEMPT_1_OUTCOME.json", retry_listing)
+        self.assertIn("M3_ATTEMPT_2_START.json", retry_listing)
+        self.assertNotIn("M3_ATTEMPT_2_OUTCOME.json", retry_listing)
+        self.assertEqual(self.read_json("M3_ATTEMPT_1_OUTCOME.json")["outcome"], "PRE_TRANSMISSION_FAILURE")
+
+    def test_every_post_transmission_failure_gives_one_generation_request_and_ambiguous(self):
+        spare = gen_ok()
+        cases = {
+            "send raised": {"send_error": ConnectionResetError("reset during send")},
+            "no status line": {"getresponse_error": TimeoutError("timed out")},
+            "body dropped half way": {"status": 200, "body": b"x" * 400, "read_error_after": ConnectionResetError("dropped")},
+            "stream truncated": {"status": 200, "body": gen_ok(truncate=True)["body"]},
+            "stream error event": {"status": 200, "body": gen_ok(with_error=True)["body"]},
+            "not an event stream": {"status": 200, "body": b"<html>gateway</html>"},
+        }
+        for label, plan in cases.items():
+            cfg, root = self.fresh_cfg(label.replace(" ", "_"))
+            factory = FakeFactory(count_ok(), plan, spare, spare)
+            with self.subTest(label):
+                out = run(cfg, **self.run_kwargs(factory))
+                self.assertEqual(out["status"], "AMBIGUOUS")
+                self.assertEqual(len(factory.generation_requests()), 1)
+                self.assertEqual(factory.created, 2)
+                self.assertTrue(os.path.exists(os.path.join(root, "M3_RESERVATION.json")))
+
+    def test_http_errors_give_exactly_one_request_and_http_error(self):
+        for status in (400, 429, 500, 529):
+            cfg, _ = self.fresh_cfg(str(status))
+            factory = FakeFactory(count_ok(), {"status": status, "body": b'{"type":"error"}'}, gen_ok())
+            with self.subTest(status):
+                out = run(cfg, **self.run_kwargs(factory))
+                self.assertEqual(out["status"], "HTTP_ERROR")
+                self.assertEqual(len(factory.generation_requests()), 1)
+                self.assertEqual(factory.created, 2)
+
+    def test_attempt_logs_precede_every_retry(self):
+        plans = [{"connect_error": OSError("dns")}, {"connect_error": OSError("refused")}, gen_ok(multiline_no_fusion(*self.cards3))]
+        factory = ObservingFactory(self.root, count_ok(), *plans)
+        run(self.m3, **self.run_kwargs(factory))
+        # listings[0] is the count connection; listings[1..3] are generation attempts 1..3
+        self.assertNotIn("M3_ATTEMPT_1_START.json", factory.listings[0])
+        self.assertIn("M3_ATTEMPT_1_START.json", factory.listings[1])
+        self.assertIn("M3_ATTEMPT_1_OUTCOME.json", factory.listings[2])
+        self.assertIn("M3_ATTEMPT_2_START.json", factory.listings[2])
+        self.assertIn("M3_ATTEMPT_2_OUTCOME.json", factory.listings[3])
+        self.assertIn("M3_ATTEMPT_3_START.json", factory.listings[3])
+
+
+class NoOverridesOfTheAuth022Settings(unittest.TestCase):
+    def test_no_option_or_environment_variable_reaches_the_new_settings(self):
+        for opt in ("--generation-locked", "--unlock-generation", "--generation-lock", "--lock", "--request-body-sha256",
+                    "--expected-request-body-sha256", "--headroom", "--headroom-factor", "--input-token-headroom-factor",
+                    "--max-retries", "--retries", "--rates-verified-on", "--no-lock"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                m2_harness.main(["run", "--authorization-ref", "T", "--milestone", "m3", opt, "x"])
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                m2_harness.main(["dry-run", "--milestone", "m3", opt, "x"])
+        env = {name: "x" for name in ("GENERATION_LOCKED", "M3_GENERATION_LOCKED", "M3_UNLOCK_GENERATION", "REQUEST_BODY_SHA256",
+                                      "M3_HEADROOM_FACTOR", "INPUT_TOKEN_HEADROOM_FACTOR", "M3_MAX_RETRIES", "MAX_RETRIES")}
+        resolved = SelectionTests().resolved(["dry-run", "--milestone", "m3"], env)
+        self.assertIs(resolved, COMMITTED_M3_CONFIG)
+        self.assertEqual((resolved.expected_request_body_sha256, resolved.input_token_headroom_factor, resolved.max_retries),
+                         (M3_REQUEST_BODY_SHA256, Decimal("1.25"), 2))
+
+    def test_no_function_signature_can_change_the_new_settings(self):
+        for fn in (dry_run, run):
+            names = " ".join(inspect.signature(fn).parameters)
+            for word in ("lock", "headroom", "sha256", "retries", "rates", "pin"):
+                self.assertNotIn(word, names)
+
+    def test_the_configuration_is_immutable(self):
+        for field in ("generation_locked", "execution_locked", "expected_request_body_sha256", "input_token_headroom_factor", "max_retries"):
+            with self.assertRaises(dataclasses.FrozenInstanceError):
+                setattr(COMMITTED_M3_CONFIG, field, None)
 
 
 if __name__ == "__main__":
