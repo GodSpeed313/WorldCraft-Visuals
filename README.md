@@ -28,16 +28,42 @@ Five pairings are authored today: Maka × Vash, Re-l Mayer × Maka, Kino × Vash
 
 **What this is not (yet):** each pair's emergent ability is authored by a person and approved by the operator. The engine does not invent mechanics for arbitrary pairs, makes no runtime model call, and is not yet shown in the dashboard.
 
+### 🖼️ Fusion Viewer (`fusion_viewer/`) — browse the cards
+
+WorldCraft's first usable experience (`AUTH-015`): pick two characters and see what the authors made of them. The viewer builds one static HTML page from the authored cards. The page is generated on demand, written outside the repository, and never committed.
+
+- **Parent-to-fusion comparison** (`AUTH-016`): each authored card shows a three-column view, Parent A / fused result / Parent B, trait by trait.
+- **Your own characters** (`AUTH-017`): write a character from `fusion_viewer/original_character_template.json`, check it, and load it into the viewer from a folder outside the repository. The page shows only the folder's name, never a path.
+- **Your own authored pairs** (`AUTH-018`): the same outside folder can hold authored fusion pair files. Each file's kind is read from its `schema` field, never from its name.
+- **Fusions as parents** (`AUTH-019`): a character written from an authored fusion can record where it came from (`fusion_origin`). The checker compares it word for word with that fusion, and the build stops if they disagree. This is the first step toward multi-generational fusion.
+
+```bash
+python -m fusion_viewer.character_check <your_file.json> [<more files>]
+python -m fusion_viewer.build --out <folder outside the repo>/fusion_viewer.html [--characters-dir <your folder>]
+```
+
+The build refuses an output path inside the repository, and the same inputs always give the same bytes.
+
 ### 🧪 Fusion Proposer (`proposer/`, `dev_data/`) — in development
 
-The first step toward proposing fusions for pairs nobody has authored (`IMP-001`, Milestone 1). It is development scaffolding only: nothing here runs a model, calls an API, renders anything, or creates a pair file.
+The path toward fusions for pairs nobody has authored (`IMP-001`). The goal: give WorldCraft two characters and get back a third whose abilities, limits, appearance and identity connect to both parents, without a person designing it first.
 
 - **`dev_data/prop001/`** — four development characters (Ilse Marrow, Sable Quillon, Tamsin Vey, Pell Dunmore) in the same card format as the real ones, translated field by field from the frozen profile document DEV-CHAR-001 Revision 3. They are not registered characters and are kept apart from `fusion_synthesis/data/`. `CORRESPONDENCE.md` there records 356 comparisons against the source: 356 match, 0 mismatch. `pairs/` is deliberately empty.
 - **`proposer/inputs/req_001_v1.0_sections_1-5.md`** — the proposer's instructions (REQ-001 v1.0, Sections 1 to 5). The reviewer appendix is not in the repository.
-- **`proposer/packet.py`** — builds the exact bundle a proposer would receive: two named character files, the requirements file and `fusion_synthesis/schema.py`. It never reads a folder, rejects any other input, and serializes to canonical JSON so identical inputs always give an identical SHA-256.
+- **`proposer/packet.py`** (Milestone 1) — builds the exact bundle a proposer receives: two named character files, the requirements file and `fusion_synthesis/schema.py`, serialized to canonical JSON so identical inputs always give an identical SHA-256.
+- **`proposer/m2_*.py`** (Milestones 2 and 3) — a standard-library harness for one recorded, budget-capped model run per milestone: a pinned request body, a pre-send spend guard, an evidence folder outside the repository, a validator for the output contract, and committed locks that keep a milestone from running unless a reviewed change opens it. `proposer/m3_env_check.py` checks the interpreter isolation used for a run.
+
+**Results so far.** Two runs, both preserved and sealed:
+
+| Milestone | Pair | Run | Mechanical verdict |
+|---|---|---|---|
+| M2 (PRs #18 to #20) | Ilse Marrow × Sable Quillon | 2026-11-17, completed | INVALID: candidate entries did not match the output format |
+| M3 (`AUTH-022`) | Pell Dunmore × Tamsin Vey | 2026-12-09, completed | INVALID: the first line did not match the required `OUTCOME:` header |
+
+Both runs finished normally and both are reproducible. Both failed on output format before the validator reached the fusion itself, so neither proposal has been judged on its mechanics or creativity yet. Each milestone allows one attempt, and both attempts are used up. The next step is a structured, machine-readable output contract, so that format can no longer stop a proposal from being evaluated.
 
 ```bash
-python -m unittest discover -s proposer/tests -t . -p "test_*.py"   # 32 tests
+python -m unittest discover -s proposer/tests -t . -p "test_*.py"   # 283 tests
 ```
 
 ### 🧬 Legacy Engine: Mythos-Sync
@@ -107,8 +133,11 @@ and they are the place to look before changing how concepts are named, classifie
 - **`corrections.md`** — defects found in already-signed text. It records them and closes nothing, and
   authorizes no edit, so the text stays exactly as attested.
 - **`authorizations.md`** — bounded, one-time permission to edit specific lines or create specific new
-  files, with specific wording and scope (AUTH-001 through AUTH-014), together with the standing rule for
+  files, with specific wording and scope (AUTH-001 through AUTH-023), together with the standing rule for
   when an authorization counts as exercised and closed.
+- **`imp_001_m2_measurement_protocol.md`** / **`imp_001_m3_measurement_protocol.md`** — how each Fusion
+  Proposer run is measured: what counts as valid, how the verdicts are kept apart, and how evidence is
+  preserved and sealed. Reviewed protocols, not permissions to run.
 - **`amendment_policy.md`** — what may be done to a locked document's text: nothing. A locked document
   is superseded, never amended.
 - **`audit_method.md`** — how the corpus is swept for defects, never what a particular sweep found.
@@ -134,6 +163,11 @@ No third-party dependencies: everything runs on the Python standard library (3.1
 **Character cards:**
 ```bash
 python -m fusion_synthesis.demo
+```
+
+**Fusion viewer (one HTML page, written outside the repository):**
+```bash
+python -m fusion_viewer.build --out <folder outside the repo>/fusion_viewer.html
 ```
 
 **Legacy fusion engine (command line):**
@@ -168,13 +202,15 @@ python -m unittest discover -p "test_*.py"
 - **Fusion Synthesis cards:** working for five authored pairings, tested and merged (`AUTH-011`).
 - **Fusion Engine C1–C3:** implemented and tested (`AUTH-004`).
 - **Mythos-Sync engine and dashboard:** functional, with grounding-terminal halting (`AUTH-005`), CAUTIONARY handling and escaping (`AUTH-006` to `AUTH-008`), a hardened local server (`AUTH-009`), a hardened case-file view (`AUTH-010`), governed reasons on CAUTIONARY results and their persistence in the matrix (`AUTH-012`, `AUTH-013`) and a non-string modality guard in the dashboard grid (`AUTH-014`).
-- **Fusion Proposer:** input packet and development data only (`IMP-001` Milestone 1). No proposing happens yet.
+- **Fusion Viewer:** working: authored cards, parent-to-fusion comparison, your own characters and pairs, and fusions as parents (`AUTH-015` to `AUTH-019`).
+- **Fusion Proposer:** packet, harness and validator built and tested. Two recorded runs (M2, M3) completed and both failed the output format, so no generated fusion has been evaluated yet (`IMP-001`, `AUTH-020` to `AUTH-023`).
+- **Full test suite:** 773 tests, green on Python 3.10, 3.11 and 3.12.
 
 **Next up:**
 - selectable art styles at prompt time (live-action, painterly, anime, pixel art and more), from one style-neutral character description
 - visual states per character: a resting look and an ability-in-action look
 - a short backstory field on each card
-- showing the new cards in the dashboard
+- a structured, machine-readable output contract for the Fusion Proposer, then connecting its results to the viewer
 - the next Fusion Proposer milestones, each authorized separately
 
 The longer-term direction is unchanged: moving from a closed, hand-authored registry toward an engine that can accept concepts it was never authored with, specified in `docs/` before it is implemented.
