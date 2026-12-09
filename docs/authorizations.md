@@ -6456,3 +6456,48 @@ The protocol file is lines 94 to 273 of the draft, byte for byte (checked by scr
 - Stage 1 stops here. Stage 2 needs the operator's written approval of this report.
 
 Correction (operator-directed, before commit): Granted at corrected from 01:32 to 13:32 America/New_York; the operator mistyped the hour when signing.
+
+---
+
+### AUTH-022 Gate C — register append (C.1.1)
+
+**Gate C authorization (C.0a):** `AUTH-022_GateC_authorization.md`, 10,906 bytes, SHA-256 `33a9cb93efed7bb27a66bbc36b6d6011821a4c8f80a5f1344c83eff66804b9be`. Signed by the operator 2026-12-09 14:54 America/New_York. It authorizes this PR and, conditionally, the single C.3 invocation. The record itself is kept outside the repository.
+
+**C.0 result:** PASS. The operator performed the check on 2026-12-09, 14:47–14:48 America/New_York.
+- The Gate B record matches its attestation.
+- The evidence folder holds exactly the one file the Gate B record lists, with no subfolder and no link.
+- Every E2 report matches the Gate B record.
+- No Gate B stop record is listed.
+
+**Gate B record:** `AUTH-022_GateB_record.md`, 2,278 bytes, SHA-256 `0fd046403965336d0acbc9c41fa9edae77f766b0aec5624c03dd197c91bd5716`.
+**Gate B attestation:** `AUTH-022_GateB_attestation.md`, 271 bytes, SHA-256 `faa616697f5868bec488ad6b59756d8015da0e2633029c3382fa71f013cfbc42`.
+
+**Evidence folder** `C:\Users\User\WorldCraft-Evidence\imp-001-m3` (every file):
+
+| File | Bytes | SHA-256 | |
+|---|---|---|---|
+| `M3_DRYRUN_2026-12-08T231839284328Z.json` | 2,409 | `fad237764f6a6d9d17f21f79edbca63f11a95922fe21516fb7a02932e2c1aa10` | accepted report |
+
+**Gate B stop records:** none.
+
+**E2 reports:**
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `AUTH-022_GateB_envcheck_1.json` | 5,171 | `d7a7755bbb734ea244b35ad6db0c2a1bfbf9784cc8d3ae9922741887f18903d1` |
+| `AUTH-022_GateB_envcheck_2.json` | 5,171 | `caa0ff0d1e65ddd9ad777c80e844311ff74f0e9a18d145c39923ffcfef257a8f` |
+
+**Supplementary files listed in the Gate B record.** These are not stop records or E2 reports. They are recorded so that both R2 checks cover them.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `AUTH-022_GateB_E1_note.md` (E1 precondition stop and local fix, 2026-12-08) | 1,181 | `67c8505c758f8ae4354159de213bbba06d499c033f05417a2dc28fde9055a011` |
+| `AUTH-022_GateB_E1_moved_manifest.txt` | 51,350 | `c5f76ea3f13ef461ee2ca842a1b5cf2270df4234fc70e1ef383e5250f8cb3f46` |
+| `AUTH-022_GateB_E1_moved_verify.txt` | 51,350 | `c5f76ea3f13ef461ee2ca842a1b5cf2270df4234fc70e1ef383e5250f8cb3f46` |
+| `AUTH-022_GateB_signature.md` | 1,489 | `8d66abc88cde579a0aabd5d9e2760ed61f1c0720a4556b6df3ac8a470404b802` |
+
+**Run-command template (C.3).** The placeholder is filled only when the command is run:
+
+`python -E -s -S -X "pycache_prefix=<fresh empty folder>" -m proposer.m2_harness run --milestone m3 --authorization-ref "AUTH-022 Gate C <SHA-256 of the Gate C execution record>"`
+
+This append clears the M3 generation lock (`proposer/m2_config.py`) and replaces `test_m3_committed_lock_state` (C.1.2). It authorizes nothing beyond the Gate C authorization above. The single invocation remains conditional on this PR's merge by the operator and on a signed Gate C execution record (C.2.8).
