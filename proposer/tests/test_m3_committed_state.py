@@ -24,32 +24,35 @@ from proposer.tests.m2_support import FAKE_KEY, FakeFactory, M2TestCase, count_o
 class CommittedM3LockState(M2TestCase):
     def test_m3_committed_lock_state(self):
         c = COMMITTED_M3_CONFIG
-        # (i) the committed values
-        self.assertIs(c.execution_locked, False)
-        self.assertIs(c.generation_locked, False)
+        # (i) the committed values after the AUTH-022 closure (C.6): both locks restored
+        self.assertIs(c.execution_locked, True)
+        self.assertIs(c.generation_locked, True)
         self.assertEqual(c.max_retries, 2)
-        self.assertEqual(c.rates.verified_on, "2026-12-06")
 
-        # (ii) run() on the committed configuration, WITHOUT an API key, passes both locks and stops at the API-key
-        # check, with zero connections and zero files
-        factory = FakeFactory(count_ok())
-        with mock.patch.object(m2_harness, "verify_root") as verify, mock.patch.object(m2_harness, "_store") as store:
-            with self.assertRaises(HarnessStop) as ctx:
-                run(c, api_key="", authorization_ref="T", connection_factory=factory, git_info_fn=lambda r: {})
-        self.assertIn("no API key", str(ctx.exception))
-        self.assertEqual((factory.connect_attempts, factory.created, factory.requests), (0, 0, []))
-        verify.assert_not_called()
-        store.assert_not_called()
+        # (ii) run() on the committed configuration, with and without a key, stops on the generation lock and touches nothing
+        for key in (FAKE_KEY, ""):
+            factory = FakeFactory(count_ok())
+            with mock.patch.object(m2_harness, "verify_root") as verify, mock.patch.object(m2_harness, "_store") as store:
+                with self.assertRaises(HarnessStop) as ctx:
+                    run(c, api_key=key, authorization_ref="T", connection_factory=factory, git_info_fn=lambda r: {})
+            self.assertIn("generation-locked", str(ctx.exception))
+            self.assertEqual((factory.connect_attempts, factory.created, factory.requests), (0, 0, []))
+            verify.assert_not_called()
+            store.assert_not_called()
 
-        # (iii) dry_run() on the committed configuration, only the evidence root swapped for a temporary one
-        factory = FakeFactory(count_ok())
-        report = dry_run(dataclasses.replace(c, evidence_root=self.root), api_key=FAKE_KEY, connection_factory=factory,
-                         git_info_fn=lambda r: {})
-        self.assertEqual(report["status"], "COMPLETE")
-        self.assertEqual((factory.created, factory.paths(), factory.generation_requests()),
-                         (1, [c.count_tokens_path], []))
+        # (iii) dry_run() on the committed configuration, with and without a key, stops on the execution lock and touches nothing
+        for key in (FAKE_KEY, ""):
+            factory = FakeFactory(count_ok())
+            with mock.patch.object(m2_harness, "verify_root") as verify, mock.patch.object(m2_harness, "_store") as store:
+                with self.assertRaises(HarnessStop) as ctx:
+                    dry_run(dataclasses.replace(c, evidence_root=self.root), api_key=key, connection_factory=factory,
+                            git_info_fn=lambda r: {})
+            self.assertIn("execution-locked", str(ctx.exception))
+            self.assertEqual((factory.connect_attempts, factory.created, factory.requests), (0, 0, []))
+            verify.assert_not_called()
+            store.assert_not_called()
 
-        # (iv) through the CLI, with no API key
+        # (iv) through the CLI, with no API key, both commands exit 2 with a message naming a lock
         def cli(argv):
             err = io.StringIO()
             with mock.patch.dict(os.environ, {}, clear=False) as env:
@@ -61,7 +64,7 @@ class CommittedM3LockState(M2TestCase):
 
         code, err = cli(["run", "--authorization-ref", "T", "--milestone", "m3"])
         self.assertEqual(code, 2)
-        self.assertIn("no API key", err)
+        self.assertIn("generation-locked", err)
         code, err = cli(["dry-run", "--milestone", "m3"])
         self.assertEqual(code, 2)
-        self.assertIn("no API key", err)
+        self.assertIn("execution-locked", err)

@@ -6501,3 +6501,56 @@ Correction (operator-directed, before commit): Granted at corrected from 01:32 t
 `python -E -s -S -X "pycache_prefix=<fresh empty folder>" -m proposer.m2_harness run --milestone m3 --authorization-ref "AUTH-022 Gate C <SHA-256 of the Gate C execution record>"`
 
 This append clears the M3 generation lock (`proposer/m2_config.py`) and replaces `test_m3_committed_lock_state` (C.1.2). It authorizes nothing beyond the Gate C authorization above. The single invocation remains conditional on this PR's merge by the operator and on a signed Gate C execution record (C.2.8).
+
+---
+
+# AUTH-023 — AUTH-022 closure PR (C.6)
+
+```
+Authorizes:        one PR, exactly three files, that performs the AUTH-022 closure described in AUTH-022 C.6:
+                   proposer/m2_config.py               COMMITTED_M3_CONFIG: execution_locked=True and
+                                                       generation_locked=True; nothing else changes
+                   proposer/tests/test_m3_committed_state.py
+                                                       test_m3_committed_lock_state replaced with the C.6
+                                                       closure version; nothing else in the file changes
+                   docs/authorizations.md              this entry and the AUTH-022 closure below, appended
+Does not:          authorize any provider call, token count, dry run or run; any change to the sealed
+                   evidence or to any operator record; a review, reveal or classification of IMP-001 M3;
+                   a retrospective parse of the M3 output; Option C; any further M3 attempt or a
+                   replacement milestone; amend IMP-001 M2 or any other entry.
+Stages:            Stage 1 local, no commit; Stage 2 (commit, push, open PR) only after the operator's
+                   written approval of the Stage 1 report; merge by the operator only.
+Granted at:        2026-12-09 16:57 America/New_York
+```
+
+### AUTH-022 closure
+
+**Status: AUTH-022 SPENT AND CLOSED.**
+
+**Gate C PR:** PR #30, merged as `dfe14443466367fc965a782d51c442a2af328b53` (merge commit, 2026-12-09 20:32:24 UTC). Head `339fad5b1b145ad05a126c334310951523380cb8`. PR CI run 48398034202 and `main` CI run 48398826081 concluded `success` on Python 3.10, 3.11 and 3.12.
+
+**Gate C execution record (C.2.8):** `AUTH-022_GateC_execution_record.md`, 5,153 bytes, SHA-256 `6370f0d32c414965d61c253d82b0bd0887de70c78e726cb8f0deb9ea1c2af07b`. Signed by the operator 2026-12-09 16:10:43 -05:00. The C.3 command was run once, with `--authorization-ref "AUTH-022 Gate C 6370F0D32C414965D61C253D82B0BD0887DE70C78E726CB8F0DEB9EA1C2AF07B"` (the same hash in upper case).
+
+**The single attempt (C.3):**
+- Reservation: `03222fff469841e8ad6ea230c00e4d14`.
+- Status: `COMPLETE`. `stop_reason`: `end_turn`.
+- VALID: `INVALID`. Failed check: `template_structure` ("the first non-empty line must be 'OUTCOME: proposal' or 'OUTCOME: no-fusion'"). No later check was evaluated.
+- Reproducibility: `REPRODUCIBLE`.
+- `M3_RUN_RECORD.json` SHA-256: `d66f7ac55b80f0bf88cf9ab3047500a64610a626164621394f5fbb91ed41d3ec`.
+- `M3_VERDICT.json` SHA-256: `e56bd483ae2dfe75a9822cbe0a2aecf2403f35d9bea01822c4ba42c343e8e859`.
+- The milestone is consumed. `M3_RESERVATION.json` blocks M3 permanently.
+
+**Seal (§2.8(e)):**
+- Manifest: `AUTH-022_GateC_manifest.md`, 1,677 bytes, SHA-256 `7aa17097c99e4c0fd5152a5880b1db528d01f4fbbbf186034af0060a5820c52c`. It lists 13 files, all set read-only.
+- Completion note: `AUTH-022_GateC_completion.md`, 1,644 bytes, SHA-256 `74f8a0eb370c190895fc724f76e8d54d203c5f249950d7ecc0204af40936f9dc`. Signed by the operator 2026-12-09 16:30:04 America/New_York.
+- No second location was available (§2.8(e)(5)). The seal rests on the manifest and this register entry.
+
+**Locks:** this PR restores `execution_locked=True` and `generation_locked=True` for M3. That is defense in depth; the reservation remains the primary block.
+
+**Recorded elsewhere, not here:**
+- billed cost: the PENDING billing addendum;
+- model attribution (§2.5) and the final class (§2.3): the operator's Classification Record.
+
+Closure does not wait on any of these. Under §2.3, class 5 follows from VALID alone.
+
+AUTH-022 has been exercised in full and holds no remaining authority. This record authorizes nothing further. It supersedes the entry's earlier status line without editing that line.
