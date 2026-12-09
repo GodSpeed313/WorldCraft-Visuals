@@ -149,8 +149,8 @@ COMMITTED_M3_CONFIG = M2Config(
     record_type_prefix="imp-001-m3",
     contract="imp-001-text-v2",
     record_milestone_identity=True,
-    execution_locked=False,
-    generation_locked=False,  # AUTH-022 Gate C (C.1.1): the generation lock is cleared by this PR
+    execution_locked=True,  # AUTH-022 closure (C.6): both M3 locks restored after the single Gate C run
+    generation_locked=True,  # AUTH-022 closure (C.6): both M3 locks restored after the single Gate C run
     expected_request_body_sha256=EXPECTED_M3_REQUEST_BODY_SHA256,
     input_token_headroom_factor=Decimal("1.25"),
 )
