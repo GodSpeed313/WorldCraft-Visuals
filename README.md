@@ -58,12 +58,14 @@ The path toward fusions for pairs nobody has authored (`IMP-001`). The goal: giv
 | Milestone | Pair | Run | Mechanical verdict |
 |---|---|---|---|
 | M2 (PRs #18 to #20) | Ilse Marrow × Sable Quillon | 2026-11-17, completed | INVALID: candidate entries did not match the output format |
-| M3 (`AUTH-022`) | Pell Dunmore × Tamsin Vey | 2026-12-09, completed | INVALID: the first line did not match the required `OUTCOME:` header |
+| M3 (`AUTH-022`) | Pell Dunmore × Tamsin Vey | 2026-12-09, completed | INVALID: a code fence line came before the required `OUTCOME:` header |
 
-Both runs finished normally and both are reproducible. Both failed on output format before the validator reached the fusion itself, so neither proposal has been judged on its mechanics or creativity yet. Each milestone allows one attempt, and both attempts are used up. The next step is a structured, machine-readable output contract, so that format can no longer stop a proposal from being evaluated.
+Both runs finished normally and both are reproducible. Both failed on output format, and both official verdicts remain INVALID. M3's output was a no-fusion report, not a proposal, and the cause of its failure is known: a code fence line before the header. Each milestone allows one attempt, and both attempts are used up.
+
+The next step is a correction (`AUTH-025`): REQ-001 v1.1 (`proposer/inputs/req_001_v1.1_sections_1-5.md`), which says when a disclosed Invented Bridge may resolve a potential contradiction and tells the proposer not to use a code fence, and output contract `imp-001-text-v3`, which accepts one outer fence. Both are tested offline, no run has used them, and v1.0 and the original contract remain the defaults. After it comes a separate decision on M4. A structured, machine-readable output contract remains planned for when results connect to the viewer.
 
 ```bash
-python -m unittest discover -s proposer/tests -t . -p "test_*.py"   # 283 tests
+python -m unittest discover -s proposer/tests -t . -p "test_*.py"   # 318 tests
 ```
 
 ### 🧬 Legacy Engine: Mythos-Sync
@@ -203,15 +205,15 @@ python -m unittest discover -p "test_*.py"
 - **Fusion Engine C1–C3:** implemented and tested (`AUTH-004`).
 - **Mythos-Sync engine and dashboard:** functional, with grounding-terminal halting (`AUTH-005`), CAUTIONARY handling and escaping (`AUTH-006` to `AUTH-008`), a hardened local server (`AUTH-009`), a hardened case-file view (`AUTH-010`), governed reasons on CAUTIONARY results and their persistence in the matrix (`AUTH-012`, `AUTH-013`) and a non-string modality guard in the dashboard grid (`AUTH-014`).
 - **Fusion Viewer:** working: authored cards, parent-to-fusion comparison, your own characters and pairs, and fusions as parents (`AUTH-015` to `AUTH-019`).
-- **Fusion Proposer:** packet, harness and validator built and tested. Two recorded runs (M2, M3) completed and both failed the output format, so no generated fusion has been evaluated yet (`IMP-001`, `AUTH-020` to `AUTH-023`).
-- **Full test suite:** 773 tests, green on Python 3.10, 3.11 and 3.12.
+- **Fusion Proposer:** packet, harness and validator built and tested. Two recorded runs (M2, M3) completed, both failed on output format and both official verdicts remain INVALID. REQ-001 v1.1 and output contract v3 are tested offline and not yet used by any run (`IMP-001`, `AUTH-020` to `AUTH-025`).
+- **Full test suite:** 808 tests, green on Python 3.10, 3.11 and 3.12.
 
 **Next up:**
 - selectable art styles at prompt time (live-action, painterly, anime, pixel art and more), from one style-neutral character description
 - visual states per character: a resting look and an ability-in-action look
 - a short backstory field on each card
-- a structured, machine-readable output contract for the Fusion Proposer, then connecting its results to the viewer
-- the next Fusion Proposer milestones, each authorized separately
+- a separate decision on a Fusion Proposer M4 run
+- a structured, machine-readable output contract for the Fusion Proposer, when its results connect to the viewer
 
 The longer-term direction is unchanged: moving from a closed, hand-authored registry toward an engine that can accept concepts it was never authored with, specified in `docs/` before it is implemented.
 

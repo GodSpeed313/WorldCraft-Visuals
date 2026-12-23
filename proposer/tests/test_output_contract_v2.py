@@ -79,11 +79,12 @@ class ContractTestCase(unittest.TestCase):
 # --- criterion 3 and 16: selector, labelling, determinism ---------------------------------
 
 class SelectorTests(ContractTestCase):
-    def test_module_defines_exactly_the_two_contract_identifiers(self):
+    def test_module_defines_exactly_the_three_contract_identifiers(self):
         import proposer.m2_validate as mod
         self.assertEqual(mod.CONTRACT_LEGACY, LEGACY)
         self.assertEqual(mod.CONTRACT_V2, V2)
-        self.assertEqual(tuple(mod.CONTRACTS), (LEGACY, V2))
+        self.assertEqual(mod.CONTRACT_V3, "imp-001-text-v3")
+        self.assertEqual(tuple(mod.CONTRACTS), (LEGACY, V2, "imp-001-text-v3"))
 
     def test_no_contract_argument_is_the_legacy_contract(self):
         for text in (self.nf(f"m; failed test(s): 2; property ids: {self.ids}"), proposal_text(self.a, self.b),
@@ -93,7 +94,7 @@ class SelectorTests(ContractTestCase):
             self.assertNotIn("contract", default)
 
     def test_unknown_empty_and_none_contracts_raise_value_error_before_any_check(self):
-        for bad in ("imp-001-text-v3", "", None, "IMP-001-M2", "imp-001-m2 ", 2):
+        for bad in ("imp-001-text-v4", "", None, "IMP-001-M2", "imp-001-m2 ", 2):
             with self.subTest(contract=bad):
                 with self.assertRaises(ValueError):
                     validate_output("OUTCOME: no-fusion", self.a, self.b, "end_turn", contract=bad)

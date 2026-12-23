@@ -6554,3 +6554,302 @@ Granted at:        2026-12-09 16:57 America/New_York
 Closure does not wait on any of these. Under §2.3, class 5 follows from VALID alone.
 
 AUTH-022 has been exercised in full and holds no remaining authority. This record authorizes nothing further. It supersedes the entry's earlier status line without editing that line.
+
+---
+
+# AUTH-023 closure
+
+**Status: AUTH-023 SPENT AND CLOSED.**
+
+PR #31, merged as `84ff6022856f7f48970e07a38fc24ca52b2fff8e` (merge commit, 2026-12-09 22:13:00 UTC, per GitHub). Head `59f2d5589617e4d1cba1659612c82451e8e5c03b`. PR CI run 48416705577 and `main` CI run 48417718199 concluded `success` on Python 3.10, 3.11 and 3.12.
+
+This appends to the AUTH-023 entry without editing it.
+
+---
+
+# AUTH-024 — read-only investigation, and closure
+
+**Status: AUTH-024 SPENT AND CLOSED.**
+
+AUTH-024 was a read-only investigation, so it has no pull request.
+
+| Record | SHA-256 |
+|---|---|
+| Signed operator authorization record | `84a7396809ab016fab4a5c596a4392d6faab688d02ca5d8257a1e446c015fdb6` |
+| Retrospective index | `e6c18f7164a56bc126f410e4971dd6cf307ad9dfe43ed5af936e51642aa2a70c` |
+| Closure record, signed 2026-12-23 17:13:52 America/New_York | `6245dd4520c21f4d5d4ecf7fd4eb952eb132a7748a325908ce43160a2ac4e903` |
+
+The IMP-001 M3 verdict is unchanged: `INVALID`.
+
+---
+
+# AUTH-025 — Invented Bridge ruling, REQ-001 v1.1 and output contract v3
+
+The text under "Document" is `AUTH-025_Draft_v2.md`, 17,086 bytes, SHA-256 `f571498ebed08feed10879827a20d8643af9604734aa13aff279bd77ccabb32f`, copied byte for byte. Its own status line reads as it did before signature. It was issued by the AUTH-025 Operator Authorization Record, signed by the operator 2026-12-23 17:40:30 America/New_York, SHA-256 `ec7d4503d8051107471c21613fd01da3fa3003ce6289bf3e3200623f12e072ca`. That record authorizes Stage 1. Stage 2 needs the operator's approval in chat, and the merge is the operator's.
+
+## Document
+
+# AUTH-025: Invented Bridge ruling, REQ-001 v1.1 and output contract v3
+
+**Status:** DRAFT v2. NOT ISSUED. It replaces Draft v1 (SHA-256 `9c36564eac660eaa0f9fb05cfc00fe31748a9a5b28a76054d0311cc12332f8b0`). Nothing here may be carried out until Kevin Brown signs a separate AUTH-025 Operator Authorization Record that names this document's full SHA-256.
+**Prepared:** 2026-12-23, by Claude (drafting and analysis only), after an independent review of Draft v1 by ChatGPT.
+**Baseline:** `main` at `7ee725f1a84dc0b3866ea0bb135dd2ccab3551df`.
+
+**In one paragraph.** Both paid runs failed on output format. M3's only defect was an 8-byte code fence line before the header (AUTH-024 Track A). M3 also showed that Test 4 of REQ-001 is stricter than the locked Fusion Engine Spec about disclosed Invented Bridges. This authorization records the operator's ruling on that question and authorizes one pull request that puts it into a new version of the proposer's instructions, tells the proposer not to use a code fence, lets a new output contract accept one, and tests all of it offline. No provider call and no paid run is authorized.
+
+---
+
+## Part 1. Operator ruling: Invented Bridges and Test 4
+
+**Decision (approved by the operator 2026-12-23, Option C):**
+
+> A disclosed Invented Bridge may resolve a potential contradiction only where the source profiles are silent or ambiguous. The bridge must state what it permits, what it does not permit, and its limits. It may not override, redefine or work around an explicit hard limitation or prohibition. Disclosing a bridge does not by itself pass any test.
+
+**Operator's stated principle:** WorldCraft may resolve ambiguity through disclosed creative interactions, but it must never override explicit hard limitations or prohibitions.
+
+**Sources:**
+- REQ-001 v1.0, Section 2, Test 4: a potential contradiction must be resolved "from the available source properties" or the candidate rejected.
+- Fusion Engine Requirements & Architecture Specification v0.1:
+  - Section 13: Invented Bridges are allowed, must be specified well enough to audit, and may not silently erase limitations.
+  - Section 14: a fusion may be Conditionally Compatible through a disclosed Invented Bridge.
+  - Section 15, INV-12: no limitation laundering.
+
+**Scope:**
+- It is a general rule. It makes no reference to the authored Pell x Tamsin design, and the evaluation key was not used as a basis.
+- It applies only to runs made with REQ-001 v1.1 or later.
+- It does not reopen, re-score or reclassify M2 or M3, approve any rejected M3 candidate, trigger the key reveal, or start a reviewer addendum.
+- It does not amend the Fusion Engine Specification, REQ-001 v1.0 or either measurement protocol.
+
+**Disclosure:** the drafting session had read the locked Track B review when it recommended this wording. That review describes how the open question affected one M3 candidate. The drafting session has not seen the evaluation key's contents in this conversation. The operator knows the authored design.
+
+---
+
+## Part 2. What the pull request may change
+
+Exactly these eight files:
+
+| File | Change |
+|---|---|
+| `proposer/inputs/req_001_v1.1_sections_1-5.md` | New. Exact content in Part 3. |
+| `proposer/packet.py` | Accept v1.0 or v1.1, whichever the caller names. No default change. |
+| `proposer/m2_validate.py` | Add contract `imp-001-text-v3` (Part 4). |
+| `proposer/tests/test_output_contract_v3.py` | New. Tests in Part 5. |
+| `proposer/tests/test_output_contract_v2.py` | Two tests only (Part 5.3). |
+| `proposer/tests/test_packet.py` | Added tests for v1.1. No existing test changes. |
+| `README.md` | The Fusion Proposer results and status text only (Part 6). |
+| `docs/authorizations.md` | Append-only (Part 7). |
+
+**Must not change:** `req_001_v1.0_sections_1-5.md`, `m2_config.py`, `m2_harness.py`, `m2_request.py`, `m2_provider.py`, `m2_evidence.py`, `m3_env_check.py`, `fusion_synthesis/`, `fusion_engine/`, both measurement protocols, and every earlier register entry.
+
+The harness is left alone on purpose. Choosing v1.1 and contract v3 for a run needs a new committed configuration, and that belongs to a separate M4 authorization.
+
+---
+
+## Part 3. REQ-001 v1.1 (exact content)
+
+v1.1 is v1.0 with the three changes below and nothing else. UTF-8, LF line endings, no BOM.
+
+| Version | Bytes | SHA-256 |
+|---|---:|---|
+| v1.0 (unchanged) | 10,910 | `cf3d2bad7326b1c83c64b5919ba9881f9b46d993b1662dc3e22ecf917e0f424c` |
+| v1.1 (expected) | 11,937 | `7314ae658a75f315f2350591c6c2b31677121b19a68210b14e423e3f89e29ed3` |
+
+If the built file does not match, halt.
+
+**Change 1. Test 4.** Replace
+
+> Either resolve it from the available source properties or reject the candidate as insufficiently supported.
+
+with
+
+> Either resolve it from the available source properties, resolve it with a disclosed Invented Bridge as permitted below, or reject the candidate as insufficiently supported.
+
+**Change 2. New paragraph,** directly before the paragraph that begins "**Disclosure is not a pass.**", followed by one blank line:
+
+> **Invented Bridges and potential contradictions.** A disclosed Invented Bridge may resolve a potential contradiction only where the source profiles are silent or ambiguous. The bridge must state what it permits, what it does not permit, and its limits. It may not override, redefine or work around an explicit hard limitation or prohibition. Disclosing a bridge does not by itself pass any test. A disclosed Invented Bridge resolves a potential contradiction only when its stated mechanism and limits establish compatibility with the applicable hard limitations and prohibitions. Merely declaring the bridge does not resolve a necessary assumption, and any remaining unresolved assumption is subject to the rejection rule below.
+
+The last two sentences are an addition to the wording the operator approved in chat. They connect the ruling to the next paragraph, which tells the proposer to reject any candidate that depends on "an unresolved assumption". They make clear that a bridge can settle a contradiction, but that naming a bridge is not enough by itself. **Signing approves them.**
+
+**Change 3. New paragraph,** directly after the "**Output template (format only; contains no example content)**" line and its blank line, followed by one blank line:
+
+> The code fence below only displays the template. It is not part of the format. Do not put a code fence, or any other text, before or after your output. The first line of your output must be the `OUTCOME:` line, naming one outcome.
+
+The fixed system prompt is not changed. It already says "with no text before or after it".
+
+---
+
+## Part 4. Output contract `imp-001-text-v3`
+
+Contract v3 is contract v2 plus the rules below. `imp-001-m2` and `imp-001-text-v2` must behave exactly as they do now, and `imp-001-m2` stays the default.
+
+1. **One outer code fence is set aside.** After line endings are normalized, if the first non-blank line begins with three backticks, the output is treated as fenced:
+   - the first non-blank line must be only three backticks, an optional run of letters, and optional trailing spaces or tabs
+   - the last non-blank line must be only three backticks and optional trailing spaces or tabs
+   - No interior fence-like lines are permitted except for one optional, correctly paired code fence enclosing the JSON pair file within the proposal's PAIR FILE section. No-fusion reports may contain no interior fence-like lines. Any additional, misplaced, unmatched or malformed fence-like line makes the outer fence faulty and the output INVALID. Counting fence lines alone is not sufficient.
+   - a "fence-like line" is any line that contains three backticks in a row. The pair file's opening fence may follow `PAIR FILE:` on the same line
+   - if all three hold, those two lines are removed and every v2 check runs on what remains
+   - if any fails, nothing is removed and the output is INVALID
+2. **Nothing else is tolerated.** Text before the fence, text after it, a second outer fence, or a different first line inside it is still INVALID. The validator does not search for the header.
+3. **It is always recorded.** Every v3 result carries an `outer_fence` check that says whether a fence was set aside, was absent, or was faulty, and why.
+4. **Better failure detail.** When the header check fails under v3, the detail also gives the line number and the first 80 characters of the line found.
+5. **Content checks are unchanged.** v3 relaxes no check on candidates, property ids, levels, provenance, limitations or the pair file.
+6. **v3 uses the v2 grammars.** Every place that now selects v2 behavior by comparing with `CONTRACT_V2` must select it for v3 too. v3 must never fall through to the legacy candidate or levels parsing.
+
+**Known and left alone:** for output with no outer fence, v3 behaves exactly like v2. That includes v2's existing tolerance of stray fence lines inside a report. It is recorded here for the later structured contract and is not changed by this work.
+
+---
+
+## Part 5. Tests
+
+All tests are offline and use synthetic text only. No M2 or M3 output, wording or profile analysis goes into the repository.
+
+### 5.1 Contract behavior
+
+| Input | legacy | v2 | v3 |
+|---|---|---|---|
+| Plain valid no-fusion report | VALID | VALID | VALID |
+| M2 layout (multiline candidates) | INVALID | VALID | VALID |
+| M3 layout (whole output in a `text` fence) | INVALID | INVALID | VALID |
+| Both layouts together | INVALID | INVALID | VALID |
+| Plain valid proposal | VALID | VALID | VALID |
+| Proposal in an outer fence | INVALID | INVALID | VALID |
+| Same, with a fenced JSON pair file inside | INVALID | INVALID | VALID |
+| M3 layout with CRLF line endings | INVALID | INVALID | VALID |
+| Opening fence only | INVALID | INVALID | INVALID |
+| Text before the fence | INVALID | INVALID | INVALID |
+| Text after the fence | INVALID | INVALID | INVALID |
+| Two outer fences | INVALID | INVALID | INVALID |
+| Fenced report followed by a second fenced block of unrelated text, inside one outer fence or after it | INVALID | INVALID | INVALID |
+| Fenced report where a required candidate field holds only fence delimiters | INVALID | INVALID | INVALID |
+| Fenced proposal with a fenced block outside its PAIR FILE section | INVALID | INVALID | INVALID |
+| Fenced proposal whose pair-file fence is not closed | INVALID | INVALID | INVALID |
+| Other text on the opening fence line | INVALID | INVALID | INVALID |
+| Other text inside the fence before the header | INVALID | INVALID | INVALID |
+| Empty output, or an empty fence | INVALID | INVALID | INVALID |
+| M3 layout with `stop_reason` of `max_tokens` | INVALID | INVALID | INVALID |
+
+Also required:
+- a fenced output with one real content defect (an unknown property id, a missing label, a missing limitation source) still fails that same check under v3
+- a multiline-candidate report under v3 proves the v2 grammars are in use
+- for unfenced text, v3 and v2 give the same verdict, failed checks and parsed fields
+
+### 5.2 Instructions and packets
+
+- v1.0 and v1.1 match the bytes and hashes in Part 3
+- v1.1 contains the approved ruling wording word for word
+- with v1.0, the packet hashes are still `de29933eff89bf0803473c305cca9d549e11728f96e4209fb6a72e3a4822b060` (M2) and `d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d` (M3)
+- with v1.1, a packet builds and records the v1.1 path
+- any other requirements file is still rejected
+
+### 5.3 The two existing tests that change
+
+Both are in `test_output_contract_v2.py`, and both encode "exactly two contracts":
+- `test_module_defines_exactly_the_two_contract_identifiers` becomes a three-identifier test
+- `test_unknown_empty_and_none_contracts_raise_value_error_before_any_check` uses `imp-001-text-v4` in place of `imp-001-text-v3` as its unknown example
+
+If any other existing test fails, halt. Do not edit it.
+
+### 5.4 Offline replay on the two real outputs (outside the repository)
+
+This is a one-time exception to the no-replay limits in AUTH-020 and AUTH-021, for this diagnostic only.
+
+- Copy these two files to `C:\Users\User\WorldCraft-Scratch\AUTH-025\` and verify source and copy by hash:
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| `imp-001-m2\M2_OUTPUT_TEXT.txt` | 6,450 | `cab2653ec51312ad31d9133afacb2846804c336b2b1980bcdf64c6bbe367ad25` |
+| `imp-001-m3\M3_OUTPUT_TEXT.txt` | 5,143 | `9568c482e4759c8694ba52bda2d6e17eab8976b2e6818de04d6fc094077ee978` |
+
+- `M2_OUTPUT_TEXT.txt` is labelled STAGE-0-FORWARD, as in AUTH-024: its hash was first recorded at AUTH-024 Stage 0, not at the original run. `M3_OUTPUT_TEXT.txt` is covered by the sealed M3 manifest.
+- Use the original pairs in their original order: Ilse Marrow then Sable Quillon for M2, Pell Dunmore then Tamsin Vey for M3. Take the character text from the recorded v1.0 packets, `M2_PACKET.json` and `M3_PACKET.json`, after confirming their hashes equal the two packet hashes in Part 5.2.
+- Run the branch's validator on each copy under all three contracts, with `stop_reason` `end_turn` (first confirm that value in each run record, read-only).
+- **Must hold, or halt:** M2 under legacy and M3 under v2 both reproduce their recorded INVALID verdicts and failed checks, and M3 under v3 is VALID.
+- **Report, whatever it is:** M2 under v2 and v3. If it is INVALID, list the failed checks. That is a finding for the operator, not a reason to change the contract during this work.
+- Report verdicts and check names only. Label everything "DIAGNOSTIC, NOT A VERDICT". Quote no output text.
+
+---
+
+## Part 6. README
+
+Correct only what is now out of date:
+- M3's output was a no-fusion report, so "neither proposal has been judged" is not accurate for M3
+- M3's cause is known: a code fence line before the header
+- the next step is this correction, then a separate decision on M4. The structured, machine-readable contract remains planned for when results connect to the viewer
+- test counts, updated to the real numbers
+
+It must say that both official verdicts remain INVALID, and must not describe the content or quality of either output.
+
+---
+
+## Part 7. Register entries (append-only)
+
+1. **AUTH-023 SPENT AND CLOSED:** PR #31, merge commit `84ff602`, with full hash, merge time and CI results read from GitHub.
+2. **AUTH-024 entry and closure:** a read-only investigation, so no pull request. Record the signed authorization (`84a7396809ab016fab4a5c596a4392d6faab688d02ca5d8257a1e446c015fdb6`), the retrospective index (`e6c18f7164a56bc126f410e4971dd6cf307ad9dfe43ed5af936e51642aa2a70c`), and the closure record (`6245dd4520c21f4d5d4ecf7fd4eb952eb132a7748a325908ce43160a2ac4e903`, signed 2026-12-23 17:13:52 America/New_York). Status SPENT AND CLOSED. State that the M3 verdict is unchanged. Do not include Track B content.
+3. **AUTH-025:** this document's text, its SHA-256, the signed record's SHA-256, and the implementation record.
+
+"AUTH-025 SPENT AND CLOSED" is owed in the next pull request that touches the register.
+
+---
+
+## Part 8. Stages
+
+**Stage 1, local.** Claude Code confirms the baseline, creates branch `auth-025-bridge-ruling-contract-v3` from `7ee725f`, makes the changes, runs the full test suite and the Part 5.4 replay, and presents the full diff and results. No commit and no push.
+
+Reading merge and CI details for PR #31 from GitHub is permitted in this stage, for Part 7.
+
+**Review.** Claude reviews the diff against this document. ChatGPT may review as well.
+
+**Stage 2.** After the operator approves Stage 1 in chat: commit, push, open one pull request, and report CI on Python 3.10, 3.11 and 3.12. No new signature is needed.
+
+**Merge.** The operator merges, pinned to the reviewed head commit.
+
+---
+
+## Part 9. Limits
+
+- No model-provider API requests, including token counts, dry runs or generation requests. `ANTHROPIC_API_KEY` must be absent. The real harness is not run. Existing offline tests may use synthetic or mocked transports without network access. Git and GitHub operations are permitted only as required by Parts 7 and 8, subject to their respective stage approvals. No paid experiment is authorized.
+- No change to sealed evidence, signed records or the AUTH-024 retrospective folder. Reading and copying the files named in Part 5.4, and reading the two run records and two packets it refers to, is permitted.
+- The evaluation key is not opened, read or hashed. The Track B review and transcript are not read.
+- Both M2 and M3 stay officially INVALID, with their attempts consumed and their locks in place.
+- Not authorized: M4 or any configuration for it, structured output, viewer integration, a key reveal, or an M3 Classification Record.
+- Halt and report on any mismatch, any file outside Part 2, or any unexpected test failure.
+
+---
+
+## Part 10. Done when
+
+1. The diff touches only the eight files in Part 2.
+2. REQ-001 v1.1 matches its expected hash, and v1.0 is unchanged.
+3. Every test in Part 5 passes, and the full suite passes on all three Python versions.
+4. The M2 and M3 packet hashes are unchanged.
+5. The replay results in Part 5.4 hold.
+6. The operator has merged the pull request.
+
+---
+
+## AUTH-025 implementation record (Stage 1, local; written before any commit)
+
+Recorded 2026-12-23 (America/New_York). At the time of writing nothing is committed, pushed or opened. The PR, head SHA and CI results exist only after Stage 2.
+
+- **Starting point.** `main` and `HEAD` at `7ee725f1a84dc0b3866ea0bb135dd2ccab3551df`, tracked tree clean, `ANTHROPIC_API_KEY` absent. Branch `auth-025-bridge-ruling-contract-v3` created from it. The two untracked scratch notes were left alone.
+- **Tests.** Full suite before any change: 773 OK. After: 808 OK. Proposer tests: 283 before, 318 after. Run on Python 3.12.10 only; 3.10 and 3.11 were not run locally.
+- **Existing tests.** The only edits to existing tests are the two named in Part 5.3.
+- **Fence rules.** In a scratch copy, 20 single-rule removals or weakenings of the v3 code were each caught by at least one test.
+- **Offline replay (Part 5.4).** Run outside the repository, no provider request. DIAGNOSTIC, NOT A VERDICT. The three "must hold" conditions held. Results file `replay_results.json`, 4,837 bytes, SHA-256 `b9e3b78bba412fee49bd51b5c372d0f154695326294a4801ea7fd0762e58f166`.
+- **Read beyond the Part 5.4 list.** The two run records do not hold the recorded verdicts, so `M2_VERDICT.json` and `M3_VERDICT.json` were also read, read-only, for the recorded verdict and failed-check names.
+
+### Files (the register is excluded: its hash cannot be stated inside it)
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `README.md` | 17,482 | `42aea93efce36790f223909ca2cfa18ed8f0c776150f3ac2ca2a0d007b2bdab0` |
+| `proposer/inputs/req_001_v1.1_sections_1-5.md` (new) | 11,937 | `7314ae658a75f315f2350591c6c2b31677121b19a68210b14e423e3f89e29ed3` |
+| `proposer/m2_validate.py` | 24,941 | `ba52cbd57f930d2a71ac879826e73e024621919c6c5f78fff739345f2d96de49` |
+| `proposer/packet.py` | 6,100 | `d120d1ab5143e76934ea9422025d215eec4efd9afe59cdb498bee404da2c50b1` |
+| `proposer/tests/test_output_contract_v2.py` | 29,534 | `f94e63616bc712c14b30b110446fe9814809ae73e23c054e77878e39a6c2b42d` |
+| `proposer/tests/test_output_contract_v3.py` (new) | 16,584 | `3a7fbf1c7e2351cfcaff9ee3462d1f82f7f25bcecb2259b9d25271f916843be6` |
+| `proposer/tests/test_packet.py` | 18,610 | `4ee7bc10d41b46aec6efa90fe0b0de0b5de0d600d1cf57adcd6aab3f85b7bfbc` |
+
+### Owed
+
+"AUTH-025 SPENT AND CLOSED" is appended, append-only, in the next authorized PR that touches `docs/authorizations.md`.
