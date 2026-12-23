@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from fusion_synthesis.loader import load_library
+from proposer import packet as packet_module
 from proposer.packet import (
     CHARACTER_DIR,
     REQUIREMENTS_PATH,
@@ -284,6 +285,78 @@ class DeterminismTests(TempRoot):
             self.root / SCHEMA_PATH,
             repo_root=self.root,
         )
+
+
+# --- AUTH-025: REQ-001 v1.1 -------------------------------------------------------------------
+
+V1_1_PATH = Path("proposer") / "inputs" / "req_001_v1.1_sections_1-5.md"
+RULING = ("A disclosed Invented Bridge may resolve a potential contradiction only where the source profiles are silent "
+          "or ambiguous. The bridge must state what it permits, what it does not permit, and its limits. It may not "
+          "override, redefine or work around an explicit hard limitation or prohibition. Disclosing a bridge does not "
+          "by itself pass any test.")
+ADDED = (" A disclosed Invented Bridge resolves a potential contradiction only when its stated mechanism and limits "
+         "establish compatibility with the applicable hard limitations and prohibitions. Merely declaring the bridge "
+         "does not resolve a necessary assumption, and any remaining unresolved assumption is subject to the rejection "
+         "rule below.")
+
+
+def build_v1_1(a="ilse_marrow", b="sable_quillon", root=REPO_ROOT):
+    return build_packet(root / CHARACTER_DIR / f"{a}.json", root / CHARACTER_DIR / f"{b}.json",
+                        root / V1_1_PATH, root / SCHEMA_PATH, repo_root=root)
+
+
+class RequirementsVersionTests(TempRoot):
+    def place_v1_1(self):
+        shutil.copy(real(V1_1_PATH), self.root / V1_1_PATH)
+
+    def test_both_requirements_files_match_their_recorded_bytes_and_hashes(self):
+        for rel, size, digest in ((REQUIREMENTS_PATH, 10910, "cf3d2bad7326b1c83c64b5919ba9881f9b46d993b1662dc3e22ecf917e0f424c"),
+                                  (V1_1_PATH, 11937, "7314ae658a75f315f2350591c6c2b31677121b19a68210b14e423e3f89e29ed3")):
+            with self.subTest(file=rel.name):
+                raw = real(rel).read_bytes()
+                self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), (size, digest))
+
+    def test_v1_1_contains_the_approved_ruling_word_for_word(self):
+        text = real(V1_1_PATH).read_text(encoding="utf-8")
+        self.assertIn("**Invented Bridges and potential contradictions.** " + RULING + ADDED + "\n\n"
+                      "**Disclosure is not a pass.**", text)
+        self.assertNotIn(RULING, real(REQUIREMENTS_PATH).read_text(encoding="utf-8"))
+
+    def test_the_default_requirements_path_is_still_v1_0(self):
+        self.assertEqual(REQUIREMENTS_PATH.name, "req_001_v1.0_sections_1-5.md")
+        self.assertEqual(packet_module.REQUIREMENTS_V1_1_PATH, V1_1_PATH)
+
+    def test_the_v1_0_packet_hashes_of_the_two_recorded_runs_are_unchanged(self):
+        self.assertEqual(build_real("ilse_marrow", "sable_quillon").packet_sha256,
+                         "de29933eff89bf0803473c305cca9d549e11728f96e4209fb6a72e3a4822b060")
+        self.assertEqual(build_real("pell_dunmore", "tamsin_vey").packet_sha256,
+                         "d45571ca6809856905080c6c05ca06a2091285d21f719aa1fcbf3e221fa2821d")
+
+    def test_a_v1_1_packet_builds_and_records_the_v1_1_path(self):
+        entry = build_v1_1().data["requirements"]
+        self.assertEqual(entry["path"], "proposer/inputs/req_001_v1.1_sections_1-5.md")
+        self.assertEqual(entry["text"], real(V1_1_PATH).read_text(encoding="utf-8"))
+        self.assertEqual(entry["sha256"], "7314ae658a75f315f2350591c6c2b31677121b19a68210b14e423e3f89e29ed3")
+        self.place_v1_1()
+        self.assertEqual(build_v1_1(root=self.root).packet_sha256, build_v1_1().packet_sha256)
+
+    def test_any_other_requirements_file_is_still_rejected(self):
+        self.place_v1_1()
+        for other in (V1_1_PATH.with_name("req_001_v1.2_sections_1-5.md"), Path("elsewhere") / V1_1_PATH.name):
+            with self.subTest(other=other.as_posix()):
+                (self.root / other).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(real(V1_1_PATH), self.root / other)
+                with self.assertRaises(PacketInputError):
+                    build_packet(self.root / CHARACTER_DIR / "ilse_marrow.json",
+                                 self.root / CHARACTER_DIR / "sable_quillon.json",
+                                 self.root / other, self.root / SCHEMA_PATH, repo_root=self.root)
+
+    def test_the_v1_1_file_is_held_to_the_same_content_guards(self):
+        self.place_v1_1()
+        path = self.root / V1_1_PATH
+        path.write_bytes(path.read_bytes() + b"\n## Reviewer appendix\n")
+        with self.assertRaises(PacketInputError):
+            build_v1_1(root=self.root)
 
 
 if __name__ == "__main__":

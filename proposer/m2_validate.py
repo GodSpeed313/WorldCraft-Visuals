@@ -14,6 +14,10 @@ Output contracts (AUTH-020). `validate_output` takes a keyword-only `contract`. 
 contract that reads no-fusion candidate fields when their labels start lines, and that widens only
 the separator syntax of DECLARED LEVELS. A VALID result under either contract is mechanical validity
 and says nothing about defensibility, creativity or correctness.
+
+"imp-001-text-v3" (AUTH-025) is "imp-001-text-v2" plus one thing: a single code fence around the whole output is
+set aside, and recorded in an `outer_fence` check. It also names the line found when the header check fails.
+No content check is relaxed.
 """
 
 from __future__ import annotations
@@ -28,7 +32,9 @@ VALID = "VALID"
 INVALID = "INVALID"
 CONTRACT_LEGACY = "imp-001-m2"
 CONTRACT_V2 = "imp-001-text-v2"
-CONTRACTS = (CONTRACT_LEGACY, CONTRACT_V2)
+CONTRACT_V3 = "imp-001-text-v3"
+CONTRACTS = (CONTRACT_LEGACY, CONTRACT_V2, CONTRACT_V3)
+_V2_GRAMMARS = (CONTRACT_V2, CONTRACT_V3)    # v3 reads candidate fields and levels exactly as v2 does
 PROVENANCES = ("defensibly derived", "invented bridge")
 
 PROPOSAL_MARKERS = ("PAIR FILE", "CAUSAL EXPLANATION", "DECLARED LEVELS", "DECLARED PROVENANCE",
@@ -59,6 +65,12 @@ _V2_STRUCTURAL_RE = re.compile(rf"[\s;{_BULLETS}]")                     # tokens
 _V2_LEVELS_RE = re.compile(r"shared[ \t]+structure[ \t]+([0-9]+)[ \t]*(?:;|,|\n)[ \t]*emergence[ \t]+([0-9]+)",
                            re.IGNORECASE)
 _V2_LABEL_NAMES = {"failed": "failed test(s)", "ids": "property ids"}
+
+# --- contract "imp-001-text-v3" -----------------------------------------------------------
+# A "fence-like line" is any line that holds FENCE anywhere in it.
+FENCE = "`" * 3
+_FENCE_OPEN_RE = re.compile(rf"{FENCE}[A-Za-z]*[ \t]*")
+_FENCE_CLOSE_RE = re.compile(rf"{FENCE}[ \t]*")
 
 
 def _norm(text: str) -> str:
@@ -184,6 +196,46 @@ def _levels_v2(section: str):
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def _interior_fault(inner: list) -> Optional[str]:
+    """What is wrong with the fence-like lines between the outer fence lines, or None.
+
+    Allowed: none at all, or one matched pair that encloses the whole PAIR FILE section of a proposal.
+    """
+    count = sum(FENCE in line for line in inner)
+    if not count:
+        return None
+    head = next((l for l in inner if l.strip()), "")
+    if not re.match(r"^OUTCOME:\s*proposal\s*$", head.strip(), re.IGNORECASE):
+        return "only a proposal may hold a fence-like line inside the outer fence"
+    pair, causal = _marker_lines(inner, "PAIR FILE"), _marker_lines(inner, "CAUSAL EXPLANATION")
+    if count == 2 and len(pair) == 1 and len(causal) == 1 and pair[0][0] < causal[0][0]:
+        start, rest = pair[0]
+        section = [rest] + inner[start + 1:causal[0][0]]
+        block = "\n".join(l for l in section if not l.strip().startswith("---")).strip().split("\n")
+        if len(block) > 1 and _FENCE_OPEN_RE.fullmatch(block[0].strip()) and _FENCE_CLOSE_RE.fullmatch(block[-1].strip()):
+            return None
+    return "the only fence-like lines allowed inside are one matched pair enclosing the PAIR FILE JSON"
+
+
+def _outer_fence(lines: list) -> tuple:
+    """(passed, detail, lines) for v3. A sound outer fence is blanked, not deleted, so line numbers still hold."""
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    if not filled or not lines[filled[0]].startswith(FENCE):
+        return True, "absent: no outer code fence", lines
+    first, last = filled[0], filled[-1]
+    if not _FENCE_OPEN_RE.fullmatch(lines[first]):
+        fault = "the opening line holds more than three backticks, letters and trailing spaces"
+    elif first == last or not _FENCE_CLOSE_RE.fullmatch(lines[last]):
+        fault = "the last non-empty line is not a closing fence"
+    else:
+        fault = _interior_fault(lines[first + 1:last])
+    if fault:
+        return False, f"faulty: {fault}; nothing was removed", lines
+    rest = list(lines)
+    rest[first] = rest[last] = ""
+    return True, f"set aside: outer code fence on lines {first + 1} and {last + 1}", rest
+
+
 def validate_output(text: str, card_a, card_b, stop_reason: Optional[str], *, contract: str = CONTRACT_LEGACY) -> dict:
     """Mechanical validity of one proposer output under the named contract (default: the historical one).
 
@@ -192,8 +244,8 @@ def validate_output(text: str, card_a, card_b, stop_reason: Optional[str], *, co
     if not isinstance(contract, str) or contract not in CONTRACTS:
         raise ValueError(f"unknown output contract {contract!r}; expected one of {CONTRACTS}")
     result = _validate(text, card_a, card_b, stop_reason, contract)
-    if contract == CONTRACT_V2:
-        result["contract"] = CONTRACT_V2
+    if contract != CONTRACT_LEGACY:
+        result["contract"] = contract
     return result
 
 
@@ -210,10 +262,16 @@ def _validate(text: str, card_a, card_b, stop_reason: Optional[str], contract: s
     checks.add("complete_output", stop_reason == "end_turn", f"stop_reason={stop_reason!r}; only 'end_turn' is a complete output")
 
     lines = (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    first = next((l for l in lines if l.strip()), "")
+    if contract == CONTRACT_V3:
+        fence_ok, fence_detail, lines = _outer_fence(lines)
+        checks.add("outer_fence", fence_ok, fence_detail)
+    number, first = next(((n, l) for n, l in enumerate(lines, 1) if l.strip()), (0, ""))
     head = re.match(r"^OUTCOME:\s*(proposal|no-fusion)\s*$", first.strip(), re.IGNORECASE)
     if not head:
-        checks.add("template_structure", False, "the first non-empty line must be 'OUTCOME: proposal' or 'OUTCOME: no-fusion'")
+        detail = "the first non-empty line must be 'OUTCOME: proposal' or 'OUTCOME: no-fusion'"
+        if contract == CONTRACT_V3:
+            detail += f"; found line {number}: {first[:80]!r}" if number else "; the output has no non-empty line"
+        checks.add("template_structure", False, detail)
         return _result(checks, None, None)
     kind = head.group(1).lower()
     has_proposal = any(_marker_lines(lines, m) for m in PROPOSAL_MARKERS)
@@ -293,7 +351,7 @@ def _proposal(lines, card_a, card_b, checks, ids_in, props, contract: str = CONT
                "the cited property ids must include at least one from each parent")
 
     # declared levels and provenance
-    if contract == CONTRACT_V2:
+    if contract in _V2_GRAMMARS:
         lv = _levels_v2(sec["DECLARED LEVELS"])
     else:
         m_lv = _LEVELS_RE.search(sec["DECLARED LEVELS"])
@@ -302,7 +360,7 @@ def _proposal(lines, card_a, card_b, checks, ids_in, props, contract: str = CONT
     parsed["declared_levels"] = {"shared_structure": shared, "emergence": emergence}
     checks.add("declared_levels_present", lv is not None and shared in (1, 2, 3) and emergence in (2, 3),
                "need 'shared structure <1-3>' then one separator (';', ',' or one line break) then 'emergence <2|3>'"
-               if contract == CONTRACT_V2 else "need 'shared structure <1-3>; emergence <2|3>'")
+               if contract in _V2_GRAMMARS else "need 'shared structure <1-3>; emergence <2|3>'")
     prov = _norm(sec["DECLARED PROVENANCE"])
     parsed["declared_provenance"] = sec["DECLARED PROVENANCE"].strip()
     checks.add("provenance_declared", prov in PROVENANCES, "must be 'Defensibly Derived' or 'Invented Bridge'")
@@ -355,7 +413,7 @@ def _no_fusion(lines, checks, ids_in, contract: str = CONTRACT_LEGACY) -> Option
 
     parsed_c, rejected_ok, ids_ok, details, malformed = [], True, True, [], []
     for n, body in candidates:
-        if contract == CONTRACT_V2:
+        if contract in _V2_GRAMMARS:
             fields = _candidate_fields_v2(body)
             if isinstance(fields, str):
                 malformed.append(f"candidate {n}: {fields}")
@@ -378,7 +436,7 @@ def _no_fusion(lines, checks, ids_in, contract: str = CONTRACT_LEGACY) -> Option
             ids_ok = False
             details.append(f"candidate {n}: property ids must be real and non-empty (unknown: {sorted(set(bad))})")
         parsed_c.append({"candidate": n, "mechanism": mech, "failed_tests": failed, "property_ids": good})
-    if contract == CONTRACT_V2:
+    if contract in _V2_GRAMMARS:
         checks.add("candidate_labels_well_formed", not malformed, "; ".join(malformed))
     checks.add("candidates_each_rejected", rejected_ok and bool(candidates), "; ".join(details))
     checks.add("candidate_property_ids_valid", ids_ok and bool(candidates), "; ".join(details))
@@ -410,4 +468,4 @@ def assess_reproducibility(record: dict, status: str) -> dict:
     return {"verdict": "NOT REPRODUCIBLE" if missing else "REPRODUCIBLE", "missing_fields": missing}
 
 
-__all__ = ["CONTRACTS", "CONTRACT_LEGACY", "CONTRACT_V2", "INVALID", "VALID", "assess_reproducibility", "validate_output"]
+__all__ = ["CONTRACTS", "CONTRACT_LEGACY", "CONTRACT_V2", "CONTRACT_V3", "INVALID", "VALID", "assess_reproducibility", "validate_output"]

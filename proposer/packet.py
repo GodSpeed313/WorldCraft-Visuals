@@ -4,7 +4,7 @@ Proposer input packet (IMP-001, Milestone 1). Standard library only.
 A packet is built from EXACTLY four inputs, each named by explicit path:
 
   * two development character files, from dev_data/prop001/characters/;
-  * the REQ-001 v1.0 Sections 1-5 file, proposer/inputs/req_001_v1.0_sections_1-5.md;
+  * the REQ-001 Sections 1-5 file the caller names: v1.0 or v1.1, proposer/inputs/req_001_v1.<n>_sections_1-5.md;
   * fusion_synthesis/schema.py, as the pair-file schema reference.
 
 Nothing is discovered. No folder is ever listed or read recursively, so a file
@@ -32,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PACKET_SCHEMA = "proposer-packet/1"
 CHARACTER_DIR = Path("dev_data") / "prop001" / "characters"
 REQUIREMENTS_PATH = Path("proposer") / "inputs" / "req_001_v1.0_sections_1-5.md"
+REQUIREMENTS_V1_1_PATH = Path("proposer") / "inputs" / "req_001_v1.1_sections_1-5.md"
 SCHEMA_PATH = Path("fusion_synthesis") / "schema.py"
 
 # The four development characters frozen in DEV-CHAR-001 Revision 3.
@@ -113,7 +114,9 @@ def build_packet(character_a, character_b, requirements, schema_reference, *, re
     if slug_a == slug_b:
         raise PacketInputError("character: a packet needs two different characters")
 
-    req_path = _expect_file(requirements, root, REQUIREMENTS_PATH, "requirements")
+    named_v1_1 = Path(requirements).resolve() == (root / REQUIREMENTS_V1_1_PATH).resolve()
+    req_rel = REQUIREMENTS_V1_1_PATH if named_v1_1 else REQUIREMENTS_PATH
+    req_path = _expect_file(requirements, root, req_rel, "requirements")
     req_text = _read_text(req_path, "requirements")
     if APPENDIX_MARKER in req_text:
         raise PacketInputError(f"requirements: the text contains {APPENDIX_MARKER!r}; only Sections 1-5 are permitted")
@@ -125,7 +128,7 @@ def build_packet(character_a, character_b, requirements, schema_reference, *, re
     data = {
         "schema": PACKET_SCHEMA,
         "characters": [entry_a, entry_b],
-        "requirements": _entry(REQUIREMENTS_PATH, req_text),
+        "requirements": _entry(req_rel, req_text),
         "pair_schema_reference": _entry(SCHEMA_PATH, _read_text(schema_path, "schema reference")),
     }
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -139,6 +142,7 @@ __all__ = [
     "PacketInputError",
     "REPO_ROOT",
     "REQUIREMENTS_PATH",
+    "REQUIREMENTS_V1_1_PATH",
     "SCHEMA_PATH",
     "build_packet",
 ]
