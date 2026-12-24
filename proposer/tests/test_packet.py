@@ -342,7 +342,7 @@ class RequirementsVersionTests(TempRoot):
 
     def test_any_other_requirements_file_is_still_rejected(self):
         self.place_v1_1()
-        for other in (V1_1_PATH.with_name("req_001_v1.2_sections_1-5.md"), Path("elsewhere") / V1_1_PATH.name):
+        for other in (V1_1_PATH.with_name("req_001_v9.9_sections_1-5.md"), Path("elsewhere") / V1_1_PATH.name):
             with self.subTest(other=other.as_posix()):
                 (self.root / other).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(real(V1_1_PATH), self.root / other)

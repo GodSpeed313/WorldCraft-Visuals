@@ -90,6 +90,12 @@ class M2Config:
     expected_request_body_sha256: Optional[str] = None
     # When set, run also requires factor x counted input x input rate + max_tokens x output rate <= spend cap. None skips it (M2).
     input_token_headroom_factor: Optional[Decimal] = None
+    # Which permitted REQ-001 file the packet embeds (AUTH-026). The default is v1.0, as M2 and M3 used.
+    requirements_file: str = "proposer/inputs/req_001_v1.0_sections_1-5.md"
+    # Runs that share one total budget (AUTH-026). `sequence` fixes their order. None/0 means no shared budget (M2, M3).
+    budget_group: Optional[str] = None
+    budget_total_usd: Optional[Decimal] = None
+    sequence: int = 0
 
 
 # Standard Claude Opus 5.5 rates, verified on 2026-11-15 against the provider's pricing
@@ -155,8 +161,56 @@ COMMITTED_M3_CONFIG = M2Config(
     input_token_headroom_factor=Decimal("1.25"),
 )
 
+# IMP-001 M4 (AUTH-026). Pell Dunmore x Tamsin Vey, five independent tries in a fixed, interleaved order: three with
+# REQ-001 v1.2 and two with v1.1 plus the same pair-file guide. Every other setting is identical. All five share one
+# total budget and ship with both locks set; clearing them needs a reviewed change under a separate approval.
+# The rates are M3's and must be re-verified on the day of the runs.
+M4_BUDGET_GROUP = "imp-001-m4"
+M4_BUDGET_TOTAL_USD = Decimal("5.00")
+M4_BASELINE_REQUIREMENTS = "proposer/inputs/req_001_v1.1-format_sections_1-5.md"
+M4_CREATIVE_REQUIREMENTS = "proposer/inputs/req_001_v1.2_sections_1-5.md"
+# requirements file -> (packet SHA-256, generation request body SHA-256), computed offline.
+M4_EXPECTED_HASHES = MappingProxyType({
+    M4_BASELINE_REQUIREMENTS: ("f12ce226310a1e2c5cb77a09ad8e5ba141114e7efc96f407f6be7e7c9ec676db",
+                               "12ad7be3411429c184f3efd7adb3d0c563de330e8b615226de6e38438a52ca88"),
+    M4_CREATIVE_REQUIREMENTS: ("cbbb8de87afa32b497f511e6b927334d10175d4cc8e388e35d7e3abf0ba9b221",
+                               "596457fabd6b393a3244b7fccdb742859b3fc969b18a29b1127f28a300333288"),
+})
+M4_ORDER = (M4_CREATIVE_REQUIREMENTS, M4_BASELINE_REQUIREMENTS, M4_CREATIVE_REQUIREMENTS,
+            M4_BASELINE_REQUIREMENTS, M4_CREATIVE_REQUIREMENTS)
+
+
+def _m4_config(sequence: int, requirements_file: str) -> M2Config:
+    packet_sha, body_sha = M4_EXPECTED_HASHES[requirements_file]
+    return M2Config(
+        evidence_root=rf"C:\Users\User\WorldCraft-Evidence\imp-001-m4\try-{sequence}",
+        model=COMMITTED_CONFIG.model,
+        max_tokens=COMMITTED_CONFIG.max_tokens,
+        pair=("pell_dunmore", "tamsin_vey"),
+        spend_cap_usd=Decimal("1.50"),
+        prepaid_backstop_usd=COMMITTED_CONFIG.prepaid_backstop_usd,
+        rates=M3_RATES,
+        expected_packet_sha256=packet_sha,
+        milestone_label=f"IMP-001 M4 try {sequence}",
+        file_prefix=f"M4{sequence}_",
+        record_type_prefix="imp-001-m4",
+        contract="imp-001-text-v3",
+        record_milestone_identity=True,
+        execution_locked=True,
+        generation_locked=True,
+        expected_request_body_sha256=body_sha,
+        input_token_headroom_factor=Decimal("1.25"),
+        requirements_file=requirements_file,
+        budget_group=M4_BUDGET_GROUP,
+        budget_total_usd=M4_BUDGET_TOTAL_USD,
+        sequence=sequence,
+    )
+
+
+COMMITTED_M4_CONFIGS = MappingProxyType({f"m4-{n}": _m4_config(n, req) for n, req in enumerate(M4_ORDER, start=1)})
+
 # The only configurations the CLI can select (AUTH-021 R7). Read-only.
-COMMITTED_CONFIGS = MappingProxyType({"m2": COMMITTED_CONFIG, "m3": COMMITTED_M3_CONFIG})
+COMMITTED_CONFIGS = MappingProxyType({"m2": COMMITTED_CONFIG, "m3": COMMITTED_M3_CONFIG, **COMMITTED_M4_CONFIGS})
 
 
 def _windows_parts(path: str) -> list:
@@ -191,6 +245,7 @@ __all__ = [
     "COMMITTED_CONFIG",
     "COMMITTED_CONFIGS",
     "COMMITTED_M3_CONFIG",
+    "COMMITTED_M4_CONFIGS",
     "COMMITTED_RATES",
     "EXPECTED_M3_PACKET_SHA256",
     "EXPECTED_M3_REQUEST_BODY_SHA256",
@@ -198,6 +253,11 @@ __all__ = [
     "HARNESS_VERSION",
     "M2Config",
     "M3_RATES",
+    "M4_BASELINE_REQUIREMENTS",
+    "M4_BUDGET_TOTAL_USD",
+    "M4_CREATIVE_REQUIREMENTS",
+    "M4_EXPECTED_HASHES",
+    "M4_ORDER",
     "PROVIDER_KEY_PREFIX",
     "RETRY_POLICY_DECLARATION",
     "Rates",
