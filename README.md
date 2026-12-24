@@ -49,9 +49,9 @@ The build refuses an output path inside the repository, and the same inputs alwa
 The path toward fusions for pairs nobody has authored (`IMP-001`). The goal: give WorldCraft two characters and get back a third whose abilities, limits, appearance and identity connect to both parents, without a person designing it first.
 
 - **`dev_data/prop001/`** — four development characters (Ilse Marrow, Sable Quillon, Tamsin Vey, Pell Dunmore) in the same card format as the real ones, translated field by field from the frozen profile document DEV-CHAR-001 Revision 3. They are not registered characters and are kept apart from `fusion_synthesis/data/`. `CORRESPONDENCE.md` there records 356 comparisons against the source: 356 match, 0 mismatch. `pairs/` is deliberately empty.
-- **`proposer/inputs/req_001_v1.0_sections_1-5.md`** — the proposer's instructions (REQ-001 v1.0, Sections 1 to 5). The reviewer appendix is not in the repository.
+- **`proposer/inputs/req_001_v1.0_sections_1-5.md`** — the proposer's instructions (REQ-001 v1.0, Sections 1 to 5), still the default. The reviewer appendix is not in the repository. Later versions sit beside it and are listed under M4 below.
 - **`proposer/packet.py`** (Milestone 1) — builds the exact bundle a proposer receives: two named character files, the requirements file and `fusion_synthesis/schema.py`, serialized to canonical JSON so identical inputs always give an identical SHA-256.
-- **`proposer/m2_*.py`** (Milestones 2 and 3) — a standard-library harness for one recorded, budget-capped model run per milestone: a pinned request body, a pre-send spend guard, an evidence folder outside the repository, a validator for the output contract, and committed locks that keep a milestone from running unless a reviewed change opens it. `proposer/m3_env_check.py` checks the interpreter isolation used for a run.
+- **`proposer/m2_*.py`** (Milestones 2 to 4) — a standard-library harness for recorded, budget-capped model runs: a pinned request body, a pre-send spend guard, an evidence folder outside the repository, a validator for the output contract, and committed locks that keep a milestone from running unless a reviewed change opens it. `proposer/m3_env_check.py` checks the interpreter isolation used for a run.
 
 **Results so far.** Two runs, both preserved and sealed:
 
@@ -62,10 +62,19 @@ The path toward fusions for pairs nobody has authored (`IMP-001`). The goal: giv
 
 Both runs finished normally and both are reproducible. Both failed on output format, and both official verdicts remain INVALID. M3's output was a no-fusion report, not a proposal, and the cause of its failure is known: a code fence line before the header. Each milestone allows one attempt, and both attempts are used up.
 
-The next step is a correction (`AUTH-025`): REQ-001 v1.1 (`proposer/inputs/req_001_v1.1_sections_1-5.md`), which says when a disclosed Invented Bridge may resolve a potential contradiction and tells the proposer not to use a code fence, and output contract `imp-001-text-v3`, which accepts one outer fence. Both are tested offline, no run has used them, and v1.0 and the original contract remain the defaults. After it comes a separate decision on M4. A structured, machine-readable output contract remains planned for when results connect to the viewer.
+**Since those runs.** `AUTH-025` added REQ-001 v1.1 (`proposer/inputs/req_001_v1.1_sections_1-5.md`), which says when a disclosed Invented Bridge may resolve a potential contradiction and tells the proposer not to use a code fence, and output contract `imp-001-text-v3`, which accepts one outer fence. v1.0 and the original contract remain the defaults.
+
+**M4: built, locked, not run** (`AUTH-026`). M4 compares two sets of instructions on one pair, with the same model, settings, format guide and validator:
+
+| Instructions | File in `proposer/inputs/` | Tries |
+|---|---|---|
+| Baseline: v1.1 plus a guide to the pair-file format | `req_001_v1.1-format_sections_1-5.md` | 2 |
+| Creative: v1.2, the baseline plus changed creative instructions | `req_001_v1.2_sections_1-5.md` | 3 |
+
+All five tries share one $5 limit, checked before each try is sent. This check is an estimate by the harness, not a limit enforced by the provider. Both locks are set on all five tries. No paid run is authorized; spending needs a separate operator approval.
 
 ```bash
-python -m unittest discover -s proposer/tests -t . -p "test_*.py"   # 318 tests
+python -m unittest discover -s proposer/tests -t . -p "test_*.py"   # 345 tests
 ```
 
 ### 🧬 Legacy Engine: Mythos-Sync
@@ -135,7 +144,7 @@ and they are the place to look before changing how concepts are named, classifie
 - **`corrections.md`** — defects found in already-signed text. It records them and closes nothing, and
   authorizes no edit, so the text stays exactly as attested.
 - **`authorizations.md`** — bounded, one-time permission to edit specific lines or create specific new
-  files, with specific wording and scope (AUTH-001 through AUTH-023), together with the standing rule for
+  files, with specific wording and scope (AUTH-001 through AUTH-026), together with the standing rule for
   when an authorization counts as exercised and closed.
 - **`imp_001_m2_measurement_protocol.md`** / **`imp_001_m3_measurement_protocol.md`** — how each Fusion
   Proposer run is measured: what counts as valid, how the verdicts are kept apart, and how evidence is
@@ -205,14 +214,14 @@ python -m unittest discover -p "test_*.py"
 - **Fusion Engine C1–C3:** implemented and tested (`AUTH-004`).
 - **Mythos-Sync engine and dashboard:** functional, with grounding-terminal halting (`AUTH-005`), CAUTIONARY handling and escaping (`AUTH-006` to `AUTH-008`), a hardened local server (`AUTH-009`), a hardened case-file view (`AUTH-010`), governed reasons on CAUTIONARY results and their persistence in the matrix (`AUTH-012`, `AUTH-013`) and a non-string modality guard in the dashboard grid (`AUTH-014`).
 - **Fusion Viewer:** working: authored cards, parent-to-fusion comparison, your own characters and pairs, and fusions as parents (`AUTH-015` to `AUTH-019`).
-- **Fusion Proposer:** packet, harness and validator built and tested. Two recorded runs (M2, M3) completed, both failed on output format and both official verdicts remain INVALID. REQ-001 v1.1 and output contract v3 are tested offline and not yet used by any run (`IMP-001`, `AUTH-020` to `AUTH-025`).
-- **Full test suite:** 808 tests, green on Python 3.10, 3.11 and 3.12.
+- **Fusion Proposer:** packet, harness and validator built and tested. Two recorded runs (M2, M3) completed, both failed on output format and both official verdicts remain INVALID. REQ-001 v1.1 and v1.2 and output contract v3 are tested offline and not yet used by any run. The M4 comparison is built and locked, with no paid run authorized (`IMP-001`, `AUTH-020` to `AUTH-026`).
+- **Full test suite:** 835 tests, green on Python 3.10, 3.11 and 3.12.
 
 **Next up:**
 - selectable art styles at prompt time (live-action, painterly, anime, pixel art and more), from one style-neutral character description
 - visual states per character: a resting look and an ability-in-action look
 - a short backstory field on each card
-- a separate decision on a Fusion Proposer M4 run
+- a separate spending decision on the Fusion Proposer M4 tries
 - a structured, machine-readable output contract for the Fusion Proposer, when its results connect to the viewer
 
 The longer-term direction is unchanged: moving from a closed, hand-authored registry toward an engine that can accept concepts it was never authored with, specified in `docs/` before it is implemented.

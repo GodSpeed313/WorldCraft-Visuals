@@ -22,7 +22,8 @@ from pathlib import Path
 from unittest import mock
 
 from proposer import m2_config, m2_evidence, m2_harness
-from proposer.m2_config import COMMITTED_CONFIG, COMMITTED_CONFIGS, COMMITTED_M3_CONFIG, EXPECTED_PACKET_SHA256, roots_overlap
+from proposer.m2_config import (COMMITTED_CONFIG, COMMITTED_CONFIGS, COMMITTED_M3_CONFIG, COMMITTED_M4_CONFIGS,
+                                EXPECTED_PACKET_SHA256, roots_overlap)
 from proposer.m2_evidence import (EvidenceError, EvidenceStore, ForeignMilestoneArtifacts, RESERVATION_NAME, ReservationExists)
 from proposer.m2_harness import BILLING_ADDENDUM, HarnessStop, RUN_RECORD, dry_run, run
 from proposer.m2_request import SpendGuardError, cost_report
@@ -119,7 +120,7 @@ class M3Config(unittest.TestCase):
         self.assertNotEqual(M3_PACKET_SHA256, EXPECTED_PACKET_SHA256)
 
     def test_committed_configurations_are_a_closed_registry(self):
-        self.assertEqual(dict(COMMITTED_CONFIGS), {"m2": COMMITTED_CONFIG, "m3": COMMITTED_M3_CONFIG})
+        self.assertEqual(dict(COMMITTED_CONFIGS), {"m2": COMMITTED_CONFIG, "m3": COMMITTED_M3_CONFIG, **COMMITTED_M4_CONFIGS})
         with self.assertRaises(TypeError):
             COMMITTED_CONFIGS["m4"] = COMMITTED_CONFIG
 

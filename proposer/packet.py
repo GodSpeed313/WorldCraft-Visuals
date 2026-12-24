@@ -4,7 +4,8 @@ Proposer input packet (IMP-001, Milestone 1). Standard library only.
 A packet is built from EXACTLY four inputs, each named by explicit path:
 
   * two development character files, from dev_data/prop001/characters/;
-  * the REQ-001 Sections 1-5 file the caller names: v1.0 or v1.1, proposer/inputs/req_001_v1.<n>_sections_1-5.md;
+  * the REQ-001 Sections 1-5 file the caller names, one of the four in REQUIREMENTS_PATHS (v1.0, v1.1,
+    v1.1-format, v1.2);
   * fusion_synthesis/schema.py, as the pair-file schema reference.
 
 Nothing is discovered. No folder is ever listed or read recursively, so a file
@@ -33,6 +34,10 @@ PACKET_SCHEMA = "proposer-packet/1"
 CHARACTER_DIR = Path("dev_data") / "prop001" / "characters"
 REQUIREMENTS_PATH = Path("proposer") / "inputs" / "req_001_v1.0_sections_1-5.md"
 REQUIREMENTS_V1_1_PATH = Path("proposer") / "inputs" / "req_001_v1.1_sections_1-5.md"
+# AUTH-026: v1.1 plus the pair-file guide (the M4 baseline), and v1.2 (the M4 creative treatment, same guide).
+REQUIREMENTS_V1_1_FORMAT_PATH = Path("proposer") / "inputs" / "req_001_v1.1-format_sections_1-5.md"
+REQUIREMENTS_V1_2_PATH = Path("proposer") / "inputs" / "req_001_v1.2_sections_1-5.md"
+REQUIREMENTS_PATHS = (REQUIREMENTS_PATH, REQUIREMENTS_V1_1_PATH, REQUIREMENTS_V1_1_FORMAT_PATH, REQUIREMENTS_V1_2_PATH)
 SCHEMA_PATH = Path("fusion_synthesis") / "schema.py"
 
 # The four development characters frozen in DEV-CHAR-001 Revision 3.
@@ -114,8 +119,8 @@ def build_packet(character_a, character_b, requirements, schema_reference, *, re
     if slug_a == slug_b:
         raise PacketInputError("character: a packet needs two different characters")
 
-    named_v1_1 = Path(requirements).resolve() == (root / REQUIREMENTS_V1_1_PATH).resolve()
-    req_rel = REQUIREMENTS_V1_1_PATH if named_v1_1 else REQUIREMENTS_PATH
+    named = Path(requirements).resolve()
+    req_rel = next((rel for rel in REQUIREMENTS_PATHS if named == (root / rel).resolve()), REQUIREMENTS_PATH)
     req_path = _expect_file(requirements, root, req_rel, "requirements")
     req_text = _read_text(req_path, "requirements")
     if APPENDIX_MARKER in req_text:
@@ -142,7 +147,10 @@ __all__ = [
     "PacketInputError",
     "REPO_ROOT",
     "REQUIREMENTS_PATH",
+    "REQUIREMENTS_PATHS",
+    "REQUIREMENTS_V1_1_FORMAT_PATH",
     "REQUIREMENTS_V1_1_PATH",
+    "REQUIREMENTS_V1_2_PATH",
     "SCHEMA_PATH",
     "build_packet",
 ]

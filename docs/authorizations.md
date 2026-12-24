@@ -6853,3 +6853,273 @@ Recorded 2026-12-23 (America/New_York). At the time of writing nothing is commit
 ### Owed
 
 "AUTH-025 SPENT AND CLOSED" is appended, append-only, in the next authorized PR that touches `docs/authorizations.md`.
+
+---
+
+# AUTH-025 closure
+
+**Status: AUTH-025 SPENT AND CLOSED.**
+
+PR #33, merged as `acae185e8acc68db4e91baaf69d990b1c59876d9` (merge commit, 2026-12-23 23:11:07 UTC, per GitHub). Head `ff371d25a36ad7c795b09ae624b95b74be3a4e53`. PR CI run 51460168273 and `main` CI run 51460764345 concluded `success` on Python 3.10, 3.11 and 3.12. The merge was run by Claude Code on the operator's command.
+
+This appends to the AUTH-025 entry without editing it.
+
+---
+
+# AUTH-026 — creative instructions (REQ-001 v1.2) and the M4 comparison
+
+The operator act for AUTH-026 is the operator's chat message below (the approval method in Part 6 of the document). It approves Stage 1 only. No paid run is authorized.
+
+### Operator statement (verbatim)
+
+```
+I approve AUTH-026 Draft v3, SHA-256 9c6dd9d7f0b321753800cad48b9b320dd37cb5e0d4c45ca7cdd430a2087560d4, with reference diff SHA-256 c0fa639dd2ef495b0897258810c24e4f8479560779ad0f97eb7d741a7ec0a41e, for Stage 1 only. No paid runs are authorized.
+```
+
+The text under "Document" is `AUTH-026_Draft_v3.md`, 17,004 bytes, SHA-256 `9c6dd9d7f0b321753800cad48b9b320dd37cb5e0d4c45ca7cdd430a2087560d4`, copied byte for byte. Its own status line reads as it did before approval.
+
+## Document
+
+# AUTH-026: creative instructions (REQ-001 v1.2) and the M4 comparison
+
+**Status:** DRAFT v3. NOT ISSUED. It replaces Draft v2 (SHA-256 `e7ba13f10bd9dc6d4da9ca440e3bbbaf71c811944dfb333ace20522df7d87294`). **No paid run is authorized by this document, even after it is approved.** Spending needs the separate approval in Part 6.
+**Prepared:** 2026-12-23, by Claude (drafting, prototype and analysis only), with corrections from the operator's reviews. ChatGPT found two budget defects.
+**Baseline:** `main` at `acae185e8acc68db4e91baaf69d990b1c59876d9`.
+
+**In one paragraph.** M2 and M3 both answered "no fusion". The instructions may be part of the reason, but that is not proven. M4 tests it: the same pair, model, settings, format guide and validator, with only the creative instructions changed. Three tries use the new creative instructions and two use the current ones, under one hard $5 total. The question is whether v1.2 makes WorldCraft a better creator.
+
+**Changed from Draft v2:** the budget check now compares input as well as output usage with the raw response (Part 4), Stage 2 requires a provider-side protection consistent with the $5 limit (Parts 4 and 6), and the matching test counts and diff hash. Everything else is unchanged, including every pinned request hash.
+
+---
+
+## Part 1. Operator decisions this draft carries
+
+Approved in chat on 2026-12-23:
+- Pair: **Pell Dunmore x Tamsin Vey**, in that order.
+- Baseline: REQ-001 v1.1. Creative treatment: REQ-001 v1.2. Equivalent format guidance, same model settings, same validator.
+- Five paid tries, each preserved independently, including unsuccessful ones.
+- The M3 result is kept separate as history. It is not counted in either group.
+- $5 maximum in total. Stop if the next try's maximum possible cost is more than what remains. No automatic increase.
+- Creative quality and defensibility are assessed separately from mechanical validity.
+- All four defensibility tests and the Option C ruling stay intact. No-fusion remains a legitimate outcome after genuine exploration.
+
+---
+
+## Part 2. The two instruction files
+
+| File in `proposer/inputs/` | What it is | Bytes | SHA-256 |
+|---|---|---:|---|
+| `req_001_v1.1-format_sections_1-5.md` | Baseline: v1.1 plus the pair-file guide | 14,852 | `ba9ac51a870f5dff0cd110adbe34dea20e0d578baf8e7b19c0f31749edc1eb21` |
+| `req_001_v1.2_sections_1-5.md` | Creative: v1.1 plus the same guide plus the changes below | 16,375 | `36efc92e1da1fec99d11540490ed6131221bf33c4af6c8eabcdedcfa171054e4` |
+
+**The guide is identical in both files**, byte for byte (2,915 bytes). It states format rules the engine is already checked against. Some of the allowed values were never in the packet before.
+
+**Creative changes, in v1.2 only:**
+1. The task becomes "design a third: an original character", not "determine whether a fusion exists". Meaningful synthesis matters more than combining existing abilities.
+2. Explore how abilities, limitations, activation conditions and costs act on each other. Develop several genuinely different ideas. Pick the strongest interaction, not the easiest to defend.
+3. Rework the strongest failed idea at least once before reporting no fusion. A rework may not weaken a test, ignore a hard limitation or hide an unresolved assumption.
+4. A new causal rule that can be stated is declared as an Invented Bridge. If it cannot be stated, or doubt remains, the interaction is Unresolved. Stating a rule settles no other assumption.
+5. Within the limits, prefer a clearly disclosed Invented Bridge to a no-fusion report. A no-fusion report is still preferred to a fabricated connection.
+6. A no-fusion report says what was reworked and why it still failed.
+
+**Unchanged, and tested to be identical:** the whole four-tests section, including the Option C wording. Neither file names a character or hints at a mechanism.
+
+---
+
+## Part 3. The five tries
+
+| Try | Instructions | Evidence folder under `WorldCraft-Evidence\imp-001-m4\` |
+|---|---|---|
+| 1 | Creative v1.2 | `try-1` |
+| 2 | Baseline v1.1 | `try-2` |
+| 3 | Creative v1.2 | `try-3` |
+| 4 | Baseline v1.1 | `try-4` |
+| 5 | Creative v1.2 | `try-5` |
+
+- The order alternates so that an early budget stop does not remove only one side.
+- Same for all five: `claude-opus-5-5`, 64,000 output tokens, adaptive thinking, the fixed system prompt, and output contract `imp-001-text-v3`. The requests differ only in the requirements entry. A test proves this.
+
+| Pinned hash | Creative | Baseline |
+|---|---|---|
+| Packet | `cbbb8de87afa32b497f511e6b927334d10175d4cc8e388e35d7e3abf0ba9b221` | `f12ce226310a1e2c5cb77a09ad8e5ba141114e7efc96f407f6be7e7c9ec676db` |
+| Request body | `596457fabd6b393a3244b7fccdb742859b3fc969b18a29b1127f28a300333288` | `12ad7be3411429c184f3efd7adb3d0c563de330e8b615226de6e38438a52ca88` |
+
+- Each try is one attempt. None is repeated, replaced, resumed or deleted, whatever it returns. An interrupted try counts as used.
+- Tries run in order, one at a time. A later try refuses to start until the earlier ones have a run record.
+- All five are reported. No result is dropped or picked out.
+
+---
+
+## Part 4. The $5 cap
+
+Before each try, and before anything is reserved or sent, the harness adds up what every earlier try is charged, plus the maximum possible cost of the next try: counted input tokens with a 25% margin, plus the full 64,000-token output. If the sum is above $5.00 it stops, and that try is not used. Each try also keeps its own $1.50 limit.
+
+**How an earlier try is charged.** The cost is recomputed from the evidence. The recorded estimate is never trusted by itself.
+
+| What the evidence shows | Result |
+|---|---|
+| Complete, with well-formed and consistent usage | The calculated cost |
+| Did not complete | Reserved maximum |
+| Usage missing, or not a non-negative whole number | Reserved maximum |
+| No valid final output count in the response | Reserved maximum |
+| Zero output, input outside the 25% margin, or cached tokens that were never requested | Reserved maximum |
+| Usage above the reserved maximum | **Halt** |
+| Reservation or run record missing or unreadable | **Halt** |
+| Record disagrees with its reservation, its configuration or its own usage | **Halt** |
+| Recorded usage, input or output, differs from the usage re-parsed from the raw response | **Halt** |
+
+**The defects this corrects.** In Draft v1, reported usage of 24,000 input and -1,000 output tokens was accepted as COMPLETE and charged $0.076 instead of the $1.40 maximum. While reproducing it, Claude found a second case: if the response never reported a final output count, the opening placeholder of 1 token was charged, about $0.096. Both are now charged at $1.40. In Draft v2, ChatGPT reproduced a third: the raw response reported 24,000 input tokens, an inconsistent record said 19,200, and the lower amount was accepted. That now halts. All three have regression tests. The run record still shows the raw estimate as calculated; the budget check no longer relies on it.
+
+**Two different protections:**
+- **The harness guard is an estimate.** It uses the provider's reported usage and the recorded prices. It decides whether to send. It cannot stop a charge once a request is sent, and it cannot see other use of the same account.
+- **The provider-side limit is separate.** It is enforced by the provider, whatever this code does. It comes from the prepaid balance with automatic reload off, or from a monthly spend limit set in the provider's console. Such a limit is monthly, so earlier spending in the same month counts toward it. This document does not set one and does not claim one is in place. Kevin confirms it in Stage 2, before any paid try.
+
+**Numbers:**
+- Maximum possible cost of one try: about $1.40. Five at that size would be about $7, so **the cap could end M4 before the fifth try**. That is intended.
+- Expected total: about $2 to $3. All five fit if the first four average under about $0.90.
+- Prices used: $4 input and $20 output per million tokens. Claude read the same figures on the provider's pricing page on 2026-12-23, from a stored copy, so a fresh check on the day is still required.
+- The provider's bill is recorded separately afterwards.
+
+---
+
+## Part 5. How the results are judged
+
+Three separate results per try. They are never merged into one score.
+
+1. **Mechanical validity:** the validator's VALID or INVALID. A format failure does not stop the next two assessments. The text is still read, and the official INVALID verdict stands.
+2. **Defensibility:** each reviewer gives pass or fail on each of the four tests, and says whether any Invented Bridge stays within Option C.
+3. **Creative quality,** proposals only. Each reviewer scores 0, 1 or 2 on each question, for a total of 0 to 8:
+   - Is it more than the two abilities stacked?
+   - Do limits, costs or conditions do real work in the idea?
+   - Do identity and appearance connect to both parents?
+   - Would you want to see more of this character?
+
+**Blind reading.** A script relabels the outputs with random letters and keeps the mapping closed until all judgments are recorded. Kevin judges first, then one fresh reviewer who has seen neither the evaluation key nor this project's reviews. Neither sees the other's judgment first. Scores are not changed after the mapping is opened.
+
+**Combining the two reviewers:**
+- **Defensible** means both reviewers pass all four tests and both find any bridge within Option C. If they disagree, the output is recorded as SPLIT and does not count as defensible.
+- **Creative score** of a proposal is the average of the two totals. Both totals are also reported, and a gap of 3 or more is pointed out.
+- **Creative score of a side** is the median of its proposals' scores, defensible or not. For two proposals, that is their average.
+
+**Counting every kind of result:**
+
+| Result | Share of defensible proposals | Creative score |
+|---|---|---|
+| Proposal, VALID or INVALID, that both reviewers can read | Counted; defensible or not | Scored |
+| No-fusion report | Counted as not a defensible proposal. Not called a failure | None. Reviewers say whether exploration was genuine and whether a defensible idea was missed |
+| Complete response that is unjudgeable: a refusal, empty, cut off, or too broken for either reviewer to assess | Counted as not a defensible proposal, and listed as unjudgeable | None |
+| Try that was used but returned no complete response | The experiment is INCOMPLETE | None |
+| Try never sent | The experiment is INCOMPLETE | None |
+
+The share always uses the full side: out of 3 for creative, out of 2 for baseline.
+
+**Complete or incomplete.** The experiment is COMPLETE only if all five tries returned a complete response. If the budget, an interruption or a halt prevents that, it is **INCOMPLETE**: every observation is reported, but the success criterion is **not declared met**, whatever the partial results look like. No replacement try is made.
+
+**Success criterion** (fixed now, before any result). It is met only if the experiment is COMPLETE and all of these hold:
+- at least two of the three creative tries are defensible proposals
+- the creative side has a larger share of defensible proposals than the baseline
+- the creative side has a higher creative score than the baseline. If the baseline made no proposal that could be scored, this comparison does not apply
+
+**What the results can and cannot say:**
+- Met: v1.2 did better in this small test. That is a direction, not proof.
+- Not met: this test did not show that v1.2 is better. It does not show why.
+- Equal performance does not prove the creative wording had no effect.
+- Five unsuccessful tries do not prove the cause lies anywhere in particular: the instructions, the pair, the model, the tests or chance.
+
+**Other limits of this test:**
+- An output's wording may hint at which instructions produced it.
+- Kevin knows the authored design for this pair, and v1.2 was written after reading M3's result on it.
+- The baseline is not M3's exact request: it adds the Option C ruling and the format guide.
+- The evaluation key stays closed.
+
+---
+
+## Part 6. Stages
+
+**Stage 1, build. No spending.** Claude Code creates branch `auth-026-m4-creative` from the baseline, applies `AUTH-026_reference.diff` (SHA-256 `c0fa639dd2ef495b0897258810c24e4f8479560779ad0f97eb7d741a7ec0a41e`), adds the README and register text, runs all tests, and shows the diff. After Kevin's go-ahead in chat: commit, push, one pull request, CI on Python 3.10, 3.11 and 3.12. Kevin merges. **Everything ships locked.**
+
+**Stage 2, spending approval. Separate, and not given here.** Kevin approves in chat after seeing a same-day price check, the merged commit, and his own confirmation that the provider-side protection is consistent with the $5 limit. That means one of these:
+- prepaid balance of no more than about $5, with automatic reload off
+- a monthly spend limit with no more than about $5 left for the month
+
+No paid try starts until one is confirmed. If much less than $5 remains, the provider could reject a try partway through M4, and that try would count as used. Claude Code does not check this, because it never has access to the account.
+
+Then one small pull request clears the two locks for the M4 tries and changes only the tests that assert those locks.
+
+**Stage 3, run.** Kevin runs the five tries from one supplied PowerShell script, which stops at the first refusal or halt. Claude Code never receives the API key.
+
+**Stage 4, judge and close.** Judge as in Part 5. One closing pull request restores both locks and records the outcome.
+
+**Approval method.** Kevin's chat message approving this document by name and SHA-256 is the operator act for AUTH-026. Claude Code records it word for word in the register. No separate signed file is needed. Approving this draft approves that method for AUTH-026 only.
+
+---
+
+## Part 7. What Stage 1 may change
+
+Ten files. The first eight are exactly the reference diff.
+
+| File | Change |
+|---|---|
+| `proposer/inputs/req_001_v1.1-format_sections_1-5.md` | New |
+| `proposer/inputs/req_001_v1.2_sections_1-5.md` | New |
+| `proposer/packet.py` | Accept the two new files by exact path |
+| `proposer/m2_config.py` | Five locked M4 configurations and the budget fields |
+| `proposer/m2_harness.py` | Use the configured instructions; the shared budget check |
+| `proposer/tests/test_m4_milestone.py` | New. 27 tests |
+| `proposer/tests/test_m3_milestone.py` | The closed list of configurations now includes M4 |
+| `proposer/tests/test_packet.py` | Its "unknown file" example becomes v9.9, because v1.2 now exists |
+| `README.md` | Instruction versions, M4 status, test counts, register range |
+| `docs/authorizations.md` | Append only: AUTH-025 SPENT AND CLOSED (PR #33, merge `acae185`, CI run 51460764345, merge run by Claude Code on the operator's command), then AUTH-026 |
+
+**Must not change:** the validator, the request builder, the provider and evidence code, REQ-001 v1.0 and v1.1, the M2 and M3 configurations, `fusion_synthesis/`, `fusion_engine/`, both protocols, and earlier register entries.
+
+---
+
+## Part 8. What has been checked already
+
+On a copy of the repository, offline:
+- 835 tests pass on Python 3.10, 3.11 and 3.12 in Claude's sandbox. That is the 808 on `main` plus 27 new. ChatGPT independently ran Draft v2's 26 M4 tests, not the full suite.
+- With a fake connection, all five tries run in order and keep separate evidence. The budget stops a try before sending, and every row of the Part 4 table is tested.
+- M2 and M3 packet and request hashes are unchanged.
+
+**Practice run.** A separate Claude agent followed v1.2 once, with two invented characters that are not in any WorldCraft set. It returned a proposal that was **VALID on its first and only attempt**, passing all 16 checks, and its image prompt passed the leak check.
+- It exposed an unstated rule: each limitation must be repeated word for word in `LIMITATION SOURCES`. Rewording one makes the same card INVALID. The guide now says so.
+- The guide also now explains `is_disclosed_modification` and keeps names out of visual text.
+- These three clarifications were added after the practice run, so that run did not test them.
+- It shows mechanical feasibility, not confirmed creative defensibility. It is **not** evidence about M4: the agent, the setting and the characters were different, and the baseline was not practised.
+
+---
+
+## Part 9. Limits
+
+- No model-provider request of any kind in Stage 1, including token counts and dry runs. `ANTHROPIC_API_KEY` must be absent.
+- The evaluation key is not opened, read or hashed. The Track B review does not enter an implementation session.
+- Sealed evidence and signed records are not changed. M2 and M3 stay officially INVALID and locked.
+- The seven reserved pairs stay out.
+- Not authorized: a sixth try, a higher budget, another pair, a key reveal, structured output, or viewer integration.
+- Halt and report on any hash mismatch, any file outside Part 7, or any unexpected test failure.
+
+---
+
+## AUTH-026 implementation record (Stage 1, local; written before any commit)
+
+Recorded 2026-12-23 (America/New_York). At the time of writing nothing is committed, pushed or opened.
+
+- **Starting point.** `main` at `acae185e8acc68db4e91baaf69d990b1c59876d9`, equal to `origin/main` after a fetch, tracked tree clean, `ANTHROPIC_API_KEY` absent. Branch `auth-026-m4-creative` created from it. The two untracked scratch notes were left alone.
+- **Reference diff.** SHA-256 `c0fa639dd2ef495b0897258810c24e4f8479560779ad0f97eb7d741a7ec0a41e`, applied with `git apply --index` without edits. The eight staged blob IDs matched the expected values.
+- **Tests.** Full suite: 835 OK. Proposer tests: 345. Run on Python 3.12.10 only; 3.10 and 3.11 were not run locally.
+- **Provider.** No model-provider request of any kind was made. Both locks remain set on all five M4 tries.
+
+### Files (the register is excluded: its hash cannot be stated inside it)
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `README.md` | 18,120 | `6a8348185462326ef31ee92b61e2f4543e19e7c91e46dc96375cedc1ad154da5` |
+| `proposer/inputs/req_001_v1.1-format_sections_1-5.md` (new) | 14,852 | `ba9ac51a870f5dff0cd110adbe34dea20e0d578baf8e7b19c0f31749edc1eb21` |
+| `proposer/inputs/req_001_v1.2_sections_1-5.md` (new) | 16,375 | `36efc92e1da1fec99d11540490ed6131221bf33c4af6c8eabcdedcfa171054e4` |
+| `proposer/m2_config.py` | 12,254 | `8be8dd816eb0025d4f17657325b3366c1b5208ca7b3384a0a662948650f1d9f4` |
+| `proposer/m2_harness.py` | 30,806 | `e25b03c3138877fbedd291ada222cf62e8f9d793f0e6fceb6db94418d0952ba4` |
+| `proposer/packet.py` | 6,609 | `082984e2383d72f6e346957e9f0b8618ce804f1bc58d002a4b1c4e330471283f` |
+| `proposer/tests/test_m3_milestone.py` | 48,990 | `4a479c14985f010440f36ab9d973307e90c76aaea26a5a8de1ad9ce92da2c3ba` |
+| `proposer/tests/test_m4_milestone.py` (new) | 16,223 | `72a5a75f76ab0ed52a235bacba1044894d313bb8fc0d6a470b675a662f51ad10` |
+| `proposer/tests/test_packet.py` | 18,610 | `8db951e07d4cf9ecf5f44ebcfe77dde766af13e573ef2355452c01eaf16fbdfc` |

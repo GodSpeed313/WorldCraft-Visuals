@@ -43,11 +43,11 @@ from fusion_synthesis.schema import parse_character
 from proposer.m2_config import (API_KEY_ENV_VAR, COMMITTED_CONFIG, COMMITTED_CONFIGS, HARNESS_VERSION, M2Config,
                                 RETRY_POLICY_DECLARATION, roots_overlap)
 from proposer.m2_evidence import EvidenceError, EvidenceStore, sha256_hex, verify_root
-from proposer.m2_provider import (COMPLETE, CountTokensStop, count_input_tokens, default_connection_factory,
-                                  message_text, send_generation, utc_now)
+from proposer.m2_provider import (COMPLETE, CountTokensStop, StreamIncomplete, count_input_tokens, default_connection_factory,
+                                  message_text, parse_event_stream, send_generation, utc_now)
 from proposer.m2_request import SpendGuardError, build_request, cost_report, enforce_spend_guard
 from proposer.m2_validate import CONTRACTS, VALID, assess_reproducibility, validate_output
-from proposer.packet import CHARACTER_DIR, REPO_ROOT, REQUIREMENTS_PATH, SCHEMA_PATH, build_packet
+from proposer.packet import CHARACTER_DIR, REPO_ROOT, SCHEMA_PATH, build_packet
 
 RUN_RECORD = "M2_RUN_RECORD.json"
 BILLING_ADDENDUM = "M2_BILLING_ADDENDUM.json"
@@ -85,6 +85,111 @@ def _input_headroom(cfg: M2Config, counted_input) -> Optional[dict]:
     return {"factor": str(cfg.input_token_headroom_factor), "counted_input_tokens": counted_input,
             "bound_usd": None if bound is None else str(bound), "cap_usd": str(cfg.spend_cap_usd),
             "passed": bound is not None and bound <= cfg.spend_cap_usd}
+
+
+def _tokens(value) -> Optional[int]:
+    """A non-negative integer token count, or None. Booleans, floats, strings and negatives are not counts."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def _final_output_tokens(raw: bytes) -> Optional[int]:
+    """The output count from the stream's last message_delta that carries usage. None when it is absent or malformed.
+
+    message_start carries only a placeholder output count, so a stream that never reports a final one has no usable usage.
+    """
+    found = None
+    for line in raw.decode("utf-8", "replace").splitlines():
+        if not line.startswith("data:"):
+            continue
+        try:
+            event = json.loads(line[5:])
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "message_delta" and isinstance(event.get("usage"), dict):
+            found = _tokens(event["usage"].get("output_tokens"))
+    return found
+
+
+def _charge(other: M2Config, repo_root) -> dict:
+    """AUTH-026. What one earlier try counts against the shared budget, recomputed from its evidence.
+
+    Evidence that is missing, unreadable, or does not agree with its own reservation or configuration stops the run.
+    A try that did not complete, or whose reported usage is missing, malformed or implausible, is charged at its
+    reserved maximum. Only complete, well-formed, consistent usage is charged at its calculated cost.
+    """
+    root, prefix, label = verify_root(other.evidence_root, repo_root), other.file_prefix, other.milestone_label
+    reservation_path, record_path = root / f"{prefix}RESERVATION.json", root / f"{prefix}RUN_RECORD.json"
+    if not reservation_path.is_file() or not record_path.is_file():
+        raise HarnessStop(f"{label} has not finished; tries run in order, one at a time")
+    try:
+        reservation_bytes = reservation_path.read_bytes()
+        reservation, record = json.loads(reservation_bytes), json.loads(record_path.read_bytes())
+        counted = _tokens(reservation["spend_guard"]["counted_input_tokens"])
+        headroom = _input_headroom(other, counted)
+        usage = record["usage"]
+        agreement = {
+            "milestone": reservation["milestone"] == record["milestone"] == label,
+            "reservation id": reservation["reservation_id"] == record["reservation"]["id"],
+            "reservation hash": sha256_hex(reservation_bytes) == record["reservation"]["sha256"],
+            "packet": reservation["packet_sha256"] == record["packet_sha256"] == other.expected_packet_sha256,
+            "request": reservation["request_body_sha256"] == record["request_body_sha256"] == other.expected_request_body_sha256,
+            "model": reservation["model_id"] == record["model_id"] == other.model,
+            "output limit": reservation["max_tokens"] == record["request_parameters"]["max_tokens"] == other.max_tokens,
+            "token count": counted is not None and counted == record["token_count"]["input_tokens"],
+            "maximum cost": headroom is not None and headroom["passed"] and headroom == reservation["input_headroom"],
+            "usage": (usage or {}).get("input_tokens") == record["usage_input_tokens"]
+                     and (usage or {}).get("output_tokens") == record["usage_output_tokens"],
+        }
+        status, estimate, raw_sha = record["status"], record["estimated_cost"]["post_response_estimate_usd"], record["raw_response_sha256"]
+        raw = (root / f"{prefix}RESPONSE.raw").read_bytes() if raw_sha is not None else None
+        agreement["raw response"] = raw is None or sha256_hex(raw) == raw_sha
+        if status == COMPLETE:                                       # the whole usage block, input and output, as re-parsed from the raw bytes
+            agreement["usage in the raw response"] = raw is not None and \
+                json.dumps(parse_event_stream(raw)["usage"] or None, sort_keys=True) == json.dumps(usage, sort_keys=True)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StreamIncomplete) as exc:
+        raise HarnessStop(f"the cost of {label} could not be read ({type(exc).__name__})") from None
+    wrong = [name for name, agrees in agreement.items() if not agrees]
+    if wrong:
+        raise HarnessStop(f"the run record of {label} does not agree with its reservation or configuration ({', '.join(wrong)})")
+
+    ceiling = Decimal(headroom["bound_usd"])
+
+    def maximum(reason: str) -> dict:
+        return {"charged_usd": str(ceiling), "basis": f"reserved maximum: {reason}"}
+
+    if status != COMPLETE:
+        return maximum(f"status {status}")
+    reported_in, reported_out = _tokens((usage or {}).get("input_tokens")), _tokens((usage or {}).get("output_tokens"))
+    if raw is None or reported_in is None or reported_out is None:
+        return maximum("reported usage is missing or malformed")
+    if _final_output_tokens(raw) != reported_out:
+        return maximum("no valid final output count in the response")
+    cost = (Decimal(reported_in) * other.rates.input_per_mtok + Decimal(reported_out) * other.rates.output_per_mtok) / Decimal(1_000_000)
+    if reported_out > other.max_tokens or cost > ceiling:
+        raise HarnessStop(f"{label} reported usage above its reserved maximum; the budget can no longer be relied on")
+    if estimate != str(cost):
+        raise HarnessStop(f"the recorded cost of {label} does not match its reported usage")
+    factor = other.input_token_headroom_factor
+    if reported_out < 1 or not Decimal(counted) / factor <= reported_in <= Decimal(counted) * factor:
+        return maximum("reported usage is implausible for this request")
+    if any(usage.get(key) not in (None, 0) for key in ("cache_creation_input_tokens", "cache_read_input_tokens")):
+        return maximum("reported usage includes cached tokens this request never asked for")
+    return {"charged_usd": str(cost), "basis": "reported usage"}
+
+
+def _budget(cfg: M2Config, headroom: Optional[dict], repo_root, configs=None) -> Optional[dict]:
+    """AUTH-026. Spent so far plus this try's maximum possible cost, against the group total. None when not configured."""
+    if cfg.budget_group is None:
+        return None
+    if cfg.budget_total_usd is None or headroom is None or headroom["bound_usd"] is None:
+        raise HarnessStop("the shared budget cannot be checked without a total and a maximum possible cost")
+    group = [c for c in (configs or COMMITTED_CONFIGS).values() if c.budget_group == cfg.budget_group]
+    charges = {c.milestone_label: _charge(c, repo_root) for c in group if c.sequence < cfg.sequence}
+    spent = sum((Decimal(c["charged_usd"]) for c in charges.values()), Decimal(0))
+    maximum = Decimal(headroom["bound_usd"])
+    return {"group": cfg.budget_group, "total_usd": str(cfg.budget_total_usd), "charged": charges,
+            "note": "ESTIMATE from reported usage and recorded rates; not a provider-side spending limit",
+            "spent_usd": str(spent), "next_maximum_usd": str(maximum), "passed": spent + maximum <= cfg.budget_total_usd}
 
 
 def _assert_contract_known(cfg: M2Config) -> None:
@@ -131,9 +236,9 @@ def _character_path(repo_root: Path, slug: str) -> Path:
     return Path(repo_root) / CHARACTER_DIR / f"{slug}.json"
 
 
-def _packet(pair: tuple, repo_root: Path):
+def _packet(pair: tuple, repo_root: Path, requirements_file: str = COMMITTED_CONFIG.requirements_file):
     return build_packet(_character_path(repo_root, pair[0]), _character_path(repo_root, pair[1]),
-                        Path(repo_root) / REQUIREMENTS_PATH, Path(repo_root) / SCHEMA_PATH, repo_root=repo_root)
+                        Path(repo_root) / requirements_file, Path(repo_root) / SCHEMA_PATH, repo_root=repo_root)
 
 
 def _cards(pair: tuple, repo_root: Path):
@@ -145,7 +250,7 @@ def _cards(pair: tuple, repo_root: Path):
 
 
 def _prepare(cfg: M2Config, pair: tuple, repo_root: Path):
-    packet = _packet(pair, repo_root)
+    packet = _packet(pair, repo_root, cfg.requirements_file)
     bundle = build_request(packet, cfg)
     matches = None if cfg.expected_packet_sha256 is None else (bundle.packet_sha256_recomputed == cfg.expected_packet_sha256)
     return packet, bundle, matches
@@ -235,6 +340,11 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
                           f"({headroom['counted_input_tokens']}) plus the output ceiling bounds at {headroom['bound_usd']} USD, "
                           f"above the {headroom['cap_usd']} USD cap")
 
+    budget = _budget(cfg, headroom, repo_root)                       # AUTH-026; nothing reserved yet
+    if budget is not None and not budget["passed"]:
+        raise HarnessStop(f"budget stop: {budget['spent_usd']} USD already charged plus this try's maximum of "
+                          f"{budget['next_maximum_usd']} USD is above the {budget['total_usd']} USD total")
+
     # ---- point of no return: from here the milestone stays blocked whatever happens ----
     reserved_utc = now()
     p = cfg.file_prefix
@@ -247,6 +357,8 @@ def run(cfg: M2Config = COMMITTED_CONFIG, *, api_key: str, authorization_ref: st
         "spend_guard": report, "retry_policy": RETRY_POLICY_DECLARATION, "max_retries": cfg.max_retries,
         **({"contract": cfg.contract} if cfg.record_milestone_identity else {}),
         **({"input_headroom": headroom} if headroom is not None else {}),
+        **({"budget": budget} if budget is not None else {}),
+        **({"requirements_file": cfg.requirements_file} if cfg.budget_group is not None else {}),
     })
     packet_name, request_name, token_name = f"{p}PACKET.json", f"{p}REQUEST_BODY.json", f"{p}TOKEN_COUNT_RESPONSE.json"
     hashes = {store.reservation_name: reservation_sha}
