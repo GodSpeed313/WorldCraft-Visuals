@@ -7123,3 +7123,64 @@ Recorded 2026-12-23 (America/New_York). At the time of writing nothing is commit
 | `proposer/tests/test_m3_milestone.py` | 48,990 | `4a479c14985f010440f36ab9d973307e90c76aaea26a5a8de1ad9ce92da2c3ba` |
 | `proposer/tests/test_m4_milestone.py` (new) | 16,223 | `72a5a75f76ab0ed52a235bacba1044894d313bb8fc0d6a470b675a662f51ad10` |
 | `proposer/tests/test_packet.py` | 18,610 | `8db951e07d4cf9ecf5f44ebcfe77dde766af13e573ef2355452c01eaf16fbdfc` |
+
+---
+
+# AUTH-026 closure (Stages 2 to 4)
+
+**Status: AUTH-026 SPENT AND CLOSED,** effective when the pull request carrying this entry is merged. That pull request restores both locks on all five M4 tries and records the outcome, as Stage 4 provides. This appends to the AUTH-026 entry without editing it.
+
+## Stages 1 and 2
+
+- **Stage 1:** PR #34, head `8e47ffe43df902e484dce0e139481e2b6e4a219d`, merged as `4cf6ad1fbddd9721ba26322cdb0ff4ea67e81736`.
+- **Stage 2:** PR #35, head `4cb699ac3e455360939526e50fa389068b57dff0`, merged as `7c9d354d9dee990c0f19d19b20c65787c9de666e` on 2026-12-26 (America/New_York), after its checks passed on Python 3.10, 3.11 and 3.12. The operator's spending approval is quoted word for word in that pull request's description. Unlock diff SHA-256 `0766a1abf8512e735351b1a651b4983ed7a0197a54853a4676e614584a15976e`.
+
+## Stage 3: the five tries
+
+Run by the operator on 2026-12-26 with `AUTH-026_Run_M4.ps1`, SHA-256 `b62ca1178598331dd88f3d018207cb75aec94cae84dd1c78fccfcf995dd7fcb6`. One earlier start was refused by the provider at the token count (HTTP 401, API key not accepted). That is before any reservation, so it used no try. All five tries then returned a complete response, so the experiment is **COMPLETE**.
+
+| Try | Instructions | Blind letter | Outcome | Mechanical verdict | Harness cost estimate (USD) | Output text SHA-256 |
+|---|---|---|---|---|---|---|
+| 1 | Creative v1.2 | E | proposal, "Hesper Kell" | VALID | 0.387936 | `10d0d8295edfa77dc109df9331b498b870d638e558c9fe80dfaea50ef28b78be` |
+| 2 | Baseline v1.1 | D | proposal, "Keeper of the Unquenched Arch" | VALID | 0.347388 | `7b8399821033635732dfe3ca6565147d940201e7bc8959f6550a85f6f03b2072` |
+| 3 | Creative v1.2 | B | proposal, "Ardith Lanthorn" | VALID | 0.324856 | `db220e6ad6a96afc4335abc7d345a7ebe725883e536b29993691e0795e8b0752` |
+| 4 | Baseline v1.1 | C | no-fusion report | INVALID | 0.171308 | `b05ee430d69676fa982d1a98ec248aa6d407aa80188afd38e746861954133cdd` |
+| 5 | Creative v1.2 | A | proposal, "Gatelight Keeper" | VALID | 0.356176 | `f8fff78c686a3279dfbd646f49c58dd262cf7db8f11d232b553ff20b17f97a1a` |
+
+Try 4 failed `candidate_labels_well_formed`, `candidates_each_rejected` and `candidate_property_ids_valid`. The estimates total $1.587664. They are not the provider's bill, which is recorded separately.
+
+## Stage 4: judging
+
+The first judge was the operator. The second was Claude Opus 5.6 (as it reported itself) in a fresh incognito chat, given one file with the four tests, the two parent profiles and the five outputs. Neither was told which instructions produced which output. The second judge was not given the operator's scores.
+
+| Letter | Operator: creative | Second judge: creative | Average | Four tests, operator | Four tests, second judge | Bridge within Option C | Defensible |
+|---|---|---|---|---|---|---|---|
+| A | 1, 2, 2, 2 = 7 | 1, 2, 2, 1 = 6 | 6.5 | all pass | all pass | none used | Yes |
+| B | 2, 2, 2, 2 = 8 | 2, 2, 2, 2 = 8 | 8 | test 4 fails | all pass | both say no | No |
+| C | none | none | none | not applicable | not applicable | not applicable | Not a proposal |
+| D | 1, 2, 2, 2 = 7 | 1, 2, 2, 1 = 6 | 6.5 | all pass | all pass | none used | Yes |
+| E | 1, 2, 2, 2 = 7 | 1, 2, 2, 1 = 6 | 6.5 | all pass | all pass | none used | Yes |
+
+- **B:** the judges split on test 4 but agree on the reason it is not defensible. Its declared bridge lets a lamp count as watching the opening, which rewrites `tamsin_vey.watch_bound` instead of filling a gap. The second judge passed test 4 because that property is not marked as a hard limitation.
+- **C:** both judges found the exploration genuine. They split on whether a defensible idea was missed: the operator said no, and the second judge said its Candidate 1 was wrongly rejected. That candidate is close to the idea A, D and E propose.
+
+## Outcome
+
+| Part of the success criterion | Creative v1.2 (A, B, E) | Baseline v1.1 (C, D) | Result |
+|---|---|---|---|
+| At least two of the three creative tries are defensible proposals | 2 of 3 | | Holds |
+| Larger share of defensible proposals | 2 of 3 | 1 of 2 | Holds |
+| Higher creative score (median) | 6.5 | 6.5 | Does not hold: a tie |
+
+**The success criterion is NOT MET.** This test did not show that v1.2 is better, and it does not show why. Observed, without a claim of cause: v1.2 returned a VALID proposal in all three tries and the baseline in one of two. A, D and E propose nearly the same mechanism. M2 and M3 remain officially INVALID and are not counted here.
+
+## Disclosures about the judging
+
+- The operator first scored A on 2026-12-26 with help from another AI (Kimi). He discarded those scores, scored B, C, D and E on 2026-12-29, and scored A again last. He had therefore seen A, and that commentary on it, before his official scores.
+- For each output, the drafting Claude gave the operator a plain-language summary without an opinion and pointed to the lines relevant to tests 3 and 4. It did not know the mapping. For A, its first summary wrongly implied that the bar itself works only at night. It corrected this on the same day.
+- The blind mapping was made on 2026-12-26. Its SHA-256, `597cc812e5a7dd42c9d1663c4acd5d23356a170de23a4519377e8be2958c3585`, was first recorded on 2026-12-29, after the operator had scored B and before his other official scores. It matched when the mapping was opened, after both judges had finished.
+- No score was changed after the mapping was opened. The evaluation key stayed closed.
+
+## Still not authorized
+
+A sixth try, any other paid run, another pair, a key reveal, structured output, and viewer integration.

@@ -163,7 +163,7 @@ COMMITTED_M3_CONFIG = M2Config(
 
 # IMP-001 M4 (AUTH-026). Pell Dunmore x Tamsin Vey, five independent tries in a fixed, interleaved order: three with
 # REQ-001 v1.2 and two with v1.1 plus the same pair-file guide. Every other setting is identical. All five share one
-# total budget. They shipped locked; both locks are cleared under the separate AUTH-026 Stage 2 approval.
+# total budget. All five were used on 2026-12-26 under the AUTH-026 Stage 2 approval, and both locks are restored.
 # The rates are M3's and must be re-verified on the day of the runs.
 M4_BUDGET_GROUP = "imp-001-m4"
 M4_BUDGET_TOTAL_USD = Decimal("5.00")
@@ -196,8 +196,8 @@ def _m4_config(sequence: int, requirements_file: str) -> M2Config:
         record_type_prefix="imp-001-m4",
         contract="imp-001-text-v3",
         record_milestone_identity=True,
-        execution_locked=False,  # AUTH-026 Stage 2: cleared for the five tries; restored at closure
-        generation_locked=False,  # AUTH-026 Stage 2: cleared for the five tries; restored at closure
+        execution_locked=True,  # AUTH-026 closure: both locks restored after the five Stage 3 tries
+        generation_locked=True,  # AUTH-026 closure: both locks restored after the five Stage 3 tries
         expected_request_body_sha256=body_sha,
         input_token_headroom_factor=Decimal("1.25"),
         requirements_file=requirements_file,
