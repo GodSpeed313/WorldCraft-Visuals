@@ -54,11 +54,11 @@ class M4InstructionTests(unittest.TestCase):
 
 
 class M4ConfigTests(unittest.TestCase):
-    def test_five_tries_in_the_interleaved_order_with_both_locks_cleared_for_stage_2(self):
+    def test_five_tries_in_the_interleaved_order_with_both_locks_restored_at_closure(self):
         self.assertEqual(list(COMMITTED_M4_CONFIGS), ["m4-1", "m4-2", "m4-3", "m4-4", "m4-5"])
         c, b = M4_CREATIVE_REQUIREMENTS, M4_BASELINE_REQUIREMENTS
         self.assertEqual([x.requirements_file for x in COMMITTED_M4_CONFIGS.values()], [c, b, c, b, c])
-        self.assertFalse(any(x.execution_locked or x.generation_locked for x in COMMITTED_M4_CONFIGS.values()))
+        self.assertTrue(all(x.execution_locked and x.generation_locked for x in COMMITTED_M4_CONFIGS.values()))
 
     def test_the_tries_differ_only_in_identity_and_instructions(self):
         same = {"evidence_root": "x", "milestone_label": "x", "file_prefix": "x", "sequence": 0, "requirements_file": "x",
